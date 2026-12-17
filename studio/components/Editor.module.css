@@ -699,3 +699,8 @@
 .editor[data-large=true] .live { height:100dvh; border-radius:0; margin:0 }
 .editor[data-large=true] .reopen { top:12px; right:12px; min-height:36px; font-size:14px; opacity:.68 }
 .editor[data-large=true] .reopen:is(:hover,:focus-visible){ opacity:1 }
+
+.captureHost{display:inline-flex;flex:none;align-items:center}
+:global(body.sdvig-capture-clean) .editor{display:block!important;padding:0!important;background:#111!important}
+:global(body.sdvig-capture-clean) .editor :is(.header,.rail,.inspector){display:none!important}
+:global(body.sdvig-capture-clean) .editor .live{height:100dvh!important;border-radius:0!important;margin:0!important;visibility:visible!important;position:relative!important}

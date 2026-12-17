@@ -17,7 +17,8 @@ const parse=s=>{
  return scripts.length
 };
 assert.equal(parse(html),2);
-assert.equal(parse(player),5);
+assert.equal(parse(player),6);
+assert.ok(player.includes("sdvig-capture-toggle")&&player.includes("getDisplayMedia"));
 assert.ok(!player.includes('<script defer src='));
 assert.ok(!player.includes('<link rel="stylesheet"'));
 assert.ok(player.includes('/*MODEL*/')&&player.includes('window.port')&&player.includes('sdvig-ready'));

@@ -1,9 +1,9 @@
 // The two origins have different responsibilities. Only the library holds
 // sessions, PDF storage and access rules. The Pages site sends a File on
 // request, and never receives a credential, book list or private book id.
-export const pagesBase='https://kezend.github.io/sdvig-studio/';
-export const bookBase='https://kezend.github.io/sdvig-book-3d/';
-export const libraryBase='https://sdvig-studio.kezend.chatgpt.site/';
+export const pagesBase='https://troetochkin.github.io/sdvig-studio-capture/';
+export const bookBase='https://troetochkin.github.io/sdvig-book-3d-capture/';
+export const libraryBase='https://sdvig-studio-capture.fairjuice64.chatgpt.site/';
 export const githubOrigin=new URL(pagesBase).origin;
 export const libraryOrigin=new URL(libraryBase).origin;
 export const ticketKey='sdvig:pages:pickup';

@@ -1,10 +1,10 @@
 # Сдвиг
 
-[Открыть 3D-книгу](https://kezend.github.io/sdvig-book-3d/) · [Читать с начала](https://kezend.github.io/sdvig-book-3d/#reading) · [Флэтплан](https://kezend.github.io/sdvig-book-3d/#flatplan) · [Содержание](https://kezend.github.io/sdvig-book-3d/#reading/2)
+[Открыть 3D-книгу](https://troetochkin.github.io/sdvig-book-3d-capture/) · [Читать с начала](https://troetochkin.github.io/sdvig-book-3d-capture/#reading) · [Флэтплан](https://troetochkin.github.io/sdvig-book-3d-capture/#flatplan) · [Содержание](https://troetochkin.github.io/sdvig-book-3d-capture/#reading/2)
 
 «Генеративный дизайн как проектирование пространства возможностей» — визуальное исследование на 125 страницах. В книге можно листать развороты, загибать уголки, менять свет и рассматривать открытый переплёт. Просмотрщик также открывает собственные PDF.
 
-[![Разворот книги «Сдвиг»](art/still-0.jpg)](https://kezend.github.io/sdvig-book-3d/)
+[![Разворот книги «Сдвиг»](art/still-0.jpg)](https://troetochkin.github.io/sdvig-book-3d-capture/)
 
 ## Формат и материал
 
@@ -14,7 +14,7 @@
 
 ## Показ за 40 секунд
 
-[Запустить показ с разворотом 98–99](https://kezend.github.io/sdvig-book-3d/#flight/99?view=show). В «Полёте» нажмите **Показ 40 с**. Камера пройдёт вдоль шва, покажет раскрытие книги и пролетит между разворотами. На световом столе поднимется выбранная пара. В финале обе страницы вернутся к корешку.
+[Запустить показ с разворотом 98–99](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/99?view=show). В «Полёте» нажмите **Показ 40 с**. Камера пройдёт вдоль шва, покажет раскрытие книги и пролетит между разворотами. На световом столе поднимется выбранная пара. В финале обе страницы вернутся к корешку.
 
 Двигайте мышью или коснитесь экрана, чтобы увидеть управление. Пробел ставит показ на паузу и возобновляет его, стрелки переключают сцены, Esc возвращает прежний ракурс. После финала нажмите ▶ для повтора. Камера не требуется. Если включить её заранее, тень вашей руки заменит постановочное движение.
 
@@ -22,9 +22,9 @@
 
 Все шесть режимов разлёта сохраняют пары из книги. Первый лист идёт отдельно, за ним следуют 62 разворота. Ссылка на страницу 105 открывает 104–105. Следующий шаг ведёт к 106–107.
 
-В [Веере](https://kezend.github.io/sdvig-book-3d/#flight/104?view=fan) раздвигайте развороты ползунком «Размах». В [Орбите](https://kezend.github.io/sdvig-book-3d/#flight/124?view=ring) меняйте наклон кольца. «Веер» останавливается на 124–125, «Орбита» переходит к титулу. Проведите вбок для выбора, вверх для увеличения и вниз для возврата. Колесо и ползунок под разворотом позволяют быстро пролистать книгу.
+В [Веере](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/104?view=fan) раздвигайте развороты ползунком «Размах». В [Орбите](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/124?view=ring) меняйте наклон кольца. «Веер» останавливается на 124–125, «Орбита» переходит к титулу. Проведите вбок для выбора, вверх для увеличения и вниз для возврата. Колесо и ползунок под разворотом позволяют быстро пролистать книгу.
 
-На [3D-столе](https://kezend.github.io/sdvig-book-3d/#flight/98?view=table) потяните за любую половину разворота. В режиме [На просвет](https://kezend.github.io/sdvig-book-3d/#flight/98?view=glass) наложите одну пару на другую, чтобы сравнить композиции. Раскладка меняется только в просмотрщике.
+На [3D-столе](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/98?view=table) потяните за любую половину разворота. В режиме [На просвет](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/98?view=glass) наложите одну пару на другую, чтобы сравнить композиции. Раскладка меняется только в просмотрщике.
 
 | Действие | Управление |
 |---|---|
@@ -54,7 +54,7 @@
 
 ## Разлёт и показ руками
 
-В режиме **Полёт** нажмите **Разлёт**. [Волна](https://kezend.github.io/sdvig-book-3d/#flight/114?view=wave) изгибает ленту из разворотов, [Архив](https://kezend.github.io/sdvig-book-3d/#flight/114?view=archive) раскладывает книгу по сетке, [Тоннель](https://kezend.github.io/sdvig-book-3d/#flight/114?view=tunnel) проводит камеру между парами. Потяните за фон, чтобы повернуть сцену. В «Волне» ведите по развороту вдоль ленты, в «Тоннеле» ведите вверх или вниз. Клик по любой половине приближает весь разворот. Esc возвращает к прежнему моменту и ракурсу. Нажмите **Собрать**, чтобы вернуться к книге. Вёрстка, обложка и загнутые углы сохраняются. Режим работает и с локальным PDF.
+В режиме **Полёт** нажмите **Разлёт**. [Волна](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/114?view=wave) изгибает ленту из разворотов, [Архив](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/114?view=archive) раскладывает книгу по сетке, [Тоннель](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/114?view=tunnel) проводит камеру между парами. Потяните за фон, чтобы повернуть сцену. В «Волне» ведите по развороту вдоль ленты, в «Тоннеле» ведите вверх или вниз. Клик по любой половине приближает весь разворот. Esc возвращает к прежнему моменту и ракурсу. Нажмите **Собрать**, чтобы вернуться к книге. Вёрстка, обложка и загнутые углы сохраняются. Режим работает и с локальным PDF.
 
 Для показа откройте **Жесты → Включить камеру**. При первом запуске нужен интернет для загрузки MediaPipe. Видео обрабатывается в браузере. В кадре должны быть видны ладони целиком. Кнопка **Полёт без меню** скрывает панель и оставляет камеру включённой. Закрытие панели крестиком отключает её. Без камеры доступны те же действия с клавиатуры.
 
@@ -83,13 +83,13 @@
 
 | Что открыть | Ссылка |
 | --- | --- |
-| Страница 115 | [#reading/115](https://kezend.github.io/sdvig-book-3d/#reading/115) |
-| Разворот 114–115 | [#reading/114-115](https://kezend.github.io/sdvig-book-3d/#reading/114-115) |
-| Флэтплан на странице 60 | [#flatplan/60](https://kezend.github.io/sdvig-book-3d/#flatplan/60) |
-| Студия, вид сверху | [#studio/114?view=top](https://kezend.github.io/sdvig-book-3d/#studio/114?view=top) |
-| Студия со светом «Кобальт» | [#studio/114?light=3](https://kezend.github.io/sdvig-book-3d/#studio/114?light=3) |
-| Переплёт крупным планом | [#binding/macro](https://kezend.github.io/sdvig-book-3d/#binding/macro) |
-| Облёт и студийные кадры | [#flight/114](https://kezend.github.io/sdvig-book-3d/#flight/114) · [#frames/1](https://kezend.github.io/sdvig-book-3d/#frames/1) |
+| Страница 115 | [#reading/115](https://troetochkin.github.io/sdvig-book-3d-capture/#reading/115) |
+| Разворот 114–115 | [#reading/114-115](https://troetochkin.github.io/sdvig-book-3d-capture/#reading/114-115) |
+| Флэтплан на странице 60 | [#flatplan/60](https://troetochkin.github.io/sdvig-book-3d-capture/#flatplan/60) |
+| Студия, вид сверху | [#studio/114?view=top](https://troetochkin.github.io/sdvig-book-3d-capture/#studio/114?view=top) |
+| Студия со светом «Кобальт» | [#studio/114?light=3](https://troetochkin.github.io/sdvig-book-3d-capture/#studio/114?light=3) |
+| Переплёт крупным планом | [#binding/macro](https://troetochkin.github.io/sdvig-book-3d-capture/#binding/macro) |
+| Облёт и студийные кадры | [#flight/114](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/114) · [#frames/1](https://troetochkin.github.io/sdvig-book-3d-capture/#frames/1) |
 
 ## Открытие PDF из редактора
 

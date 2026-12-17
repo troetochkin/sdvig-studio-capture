@@ -15,3 +15,7 @@ await build({
   target: 'es2020',
   outfile: 'public/reader/viewer/hands.js'
 });
+
+await build({entryPoints:['reader-src/capture.js'],bundle:true,minify:true,format:'iife',target:'es2020',outfile:'public/reader/viewer/capture.js'});
+import {existsSync, copyFileSync} from 'node:fs';
+if(existsSync('../reader/viewer'))copyFileSync('public/reader/viewer/capture.js','../reader/viewer/capture.js');

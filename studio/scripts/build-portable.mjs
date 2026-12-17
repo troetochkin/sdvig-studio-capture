@@ -9,7 +9,7 @@ const read=p=>txt(folder+p),uri=(p,mime)=>'data:'+mime+';base64,'+fs.readFileSyn
 const inline=s=>s.replace(/(?:\/reader\/)?viewer\/Onest-(Medium|Regular).ttf/g,(_,font)=>uri('viewer/Onest-'+font+'.ttf','font/ttf'));
 const safe=s=>s.replace(/<\/script/gi,'<\\/script');
 const json=s=>JSON.stringify(s).replaceAll('<','\\u003c');
-const bundle=async(entry)=>build({entryPoints:[entry],write:false,bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2020',outfile:'work/index.js',nodePaths:process.env.NODE_PATH?.split(':')??['../reader/node_modules'],define:{'process.env.NODE_ENV':'"production"'},external:['/reader/*'],plugins:[{name:'standalone-file',setup(api){
+const bundle=async(entry)=>build({entryPoints:[entry],write:false,bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2020',outfile:'work/index.js',nodePaths:[...(process.env.NODE_PATH?.split(':')??[]),'../reader/node_modules'],define:{'process.env.NODE_ENV':'"production"'},external:['/reader/*'],plugins:[{name:'standalone-file',setup(api){
  api.onLoad({filter:/\.(tsx|jsx|js|mjs)$/},args=>{
   if(args.path.includes('node_modules'))return;
   let s=txt(args.path);
@@ -46,7 +46,7 @@ const bundle=async(entry)=>build({entryPoints:[entry],write:false,bundle:true,fo
 const player=await bundle('reader-src/space.js',true);
 const ui=await bundle('scripts/portable.jsx');
 const embed=s=>'<script>'+safe(s)+'</script>';
-const playerHTML=inline(read('index.html').replace(/<script data-public-reader>[\s\S]*?<\/script>/,'').replace(/<link rel="icon".*>/,'').replace(/<link rel="stylesheet".*>/,()=>'<style>'+read('viewer/navigation.css')+' .share,#gesture,#linkHint{display:none!important}</style>').replace(/<script defer src="viewer\/hands.*?\n<script defer src="viewer\/space.*?\n/,()=>embed('/*MODEL*/')+embed(read('viewer/zip.js'))+embed(read('viewer/hands.js'))+embed(read('viewer/encoder.js'))+embed(player.outputFiles[0].text)));
+const playerHTML=inline(read('index.html').replace(/<script data-public-reader>[\s\S]*?<\/script>/,'').replace(/<link rel="icon".*>/,'').replace(/<link rel="stylesheet".*>/,()=>'<style>'+read('viewer/navigation.css')+' .share,#gesture,#linkHint{display:none!important}</style>').replace(/<script defer src="viewer\/hands.*?\n<script defer src="viewer\/space.*?\n/,()=>embed('/*MODEL*/')+embed(read('viewer/zip.js'))+embed(read('viewer/hands.js'))+embed(read('viewer/encoder.js'))+embed(player.outputFiles[0].text)).replace(/<script defer src="viewer\/capture\.js[^"]*"><\/script>/,()=>embed(read('viewer/capture.js'))));
 const starter={...initialSettings,bindingType:'open',view:'studio',start:demoInfo.flight,design:{...initialSettings.design,scenes:['cover','open','turn','wave','layers','close'].map((kind,i)=>shot({kind,page:demoInfo.flight+(i>1?2:0),seconds:i===2?3:4,light:i===0?1:5,join:i===2?'glide':'cut',move:i===2?'still':'in'}))}};
 const mesh=JSON.parse(gunzipSync(fs.readFileSync(folder+'viewer/book.bin')));
 for(const k in mesh.maps)mesh.maps[k]=mesh.maps[k].map(p=>uri(p,'image/webp'));

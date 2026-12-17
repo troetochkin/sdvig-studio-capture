@@ -20,6 +20,7 @@ import type {Sheet} from './Studio';
 import css from './Editor.module.css';
 import {Review} from './Team';
 import {CameraStudio} from './CameraStudio';
+import {mountCapture} from '@/lib/capture.mjs';
 
 type LocalImport={busy:boolean;demo:boolean;open:(file:File|null,flush:()=>Promise<boolean>)=>void};
 type Props={book:Book;onChange:(b:Book)=>void;onHome:()=>void;onPanel:(s:Sheet)=>void;importer?:LocalImport};
@@ -112,6 +113,20 @@ export default function Editor({book,onHome,onPanel,onChange,importer}:Props){
     rig(null);send('stop');inspector.current?.scrollTo(0,0)
   }
   const [large,expand]=useState(false);
+  const captureHost=useRef<HTMLSpanElement>(null);
+  const captureLarge=useRef(large);captureLarge.current=large;
+  useEffect(()=>{
+    let previous=false;
+    const capture=mountCapture({mount:captureHost.current,mode:'editor',onClean:(on:boolean)=>{
+      if(on){previous=captureLarge.current;expand(true)}else expand(previous)
+    }});
+    function shortcut(event:MessageEvent){
+      if(event.source!==frame.current?.contentWindow||event.origin!==location.origin||event.data?.type!=='sdvig-capture-hotkey')return;
+      capture?.handle(event.data.code)
+    }
+    window.addEventListener('message',shortcut);
+    return ()=>{window.removeEventListener('message',shortcut);capture?.dispose()}
+  },[book.id]);
   const preference=(key:string,base:string)=>{try{return window.localStorage.getItem('sdvig-ui-'+key)||base}catch{return base}};
   const [quick,simplify]=useState(!reviewer&&preference('mode','pro')==='quick');
   const [dark,theme]=useState(preference('theme','light')==='dark');
@@ -365,6 +380,7 @@ export default function Editor({book,onHome,onPanel,onChange,importer}:Props){
        </div>
       </div>
       </div>}
+      <span ref={captureHost} className={css.captureHost} aria-label="Инструменты съёмки"/>
       {!book.role&&!offline&&<><button className={css.stats} onClick={()=>go('stats')} title="Статистика" aria-label="Статистика"><ChartColumn size={18}/><span>Статистика</span></button>
       <button className={css.publish} onClick={()=>go('share')}>
         {book.token?<Share2 size={17}/>:<Upload size={17}/>}
@@ -380,7 +396,7 @@ export default function Editor({book,onHome,onPanel,onChange,importer}:Props){
         <div className={css.reference}><img src={reference} alt="Зафиксированный вариант оформления"/><span>А · Зафиксировано</span></div>
         <div className={css.variant}><span>Б · Сейчас</span><button aria-label="Закрыть сравнение" onClick={()=>compare('')}><X size={15}/></button></div>
       </>}
-      <iframe style={rigOpen?{height:'calc(100% - 142px)'}:undefined} allow="fullscreen; autoplay; xr-spatial-tracking" ref={frame} srcDoc={offline?.html} src={offline?undefined:'/reader/index.html?preview='+book.id}
+      <iframe style={rigOpen?{height:'calc(100% - 142px)'}:undefined} allow="fullscreen; autoplay; xr-spatial-tracking; display-capture" ref={frame} srcDoc={offline?.html} src={offline?undefined:'/reader/index.html?preview='+book.id}
         title={'Предпросмотр книги «'+book.title+'»'} onLoad={sync}/>
       {rigOpen&&loaded&&settings.design.scenes[camera]&&<CameraStudio key={camera} index={camera} scene={settings.design.scenes[camera]} frame={frame} send={send} mount={mount} finish={finishRig}
        save={keys=>{
@@ -480,6 +496,6 @@ export default function Editor({book,onHome,onPanel,onChange,importer}:Props){
       </>}
     </aside>
     {tools&&<Tools name={tools} close={()=>menu(null)} navigate={changeTab} past={undo} draft={draft} restore={restoreDraft} book={book} local={offline?.copies}/>}
-    {large&&<button className={css.reopen} onClick={()=>expand(false)}><Minimize2 size={16}/>В редактор</button>}
+    {large&&<button data-capture-reopen className={css.reopen} onClick={()=>expand(false)}><Minimize2 size={16}/>В редактор</button>}
   </main>;
 }
