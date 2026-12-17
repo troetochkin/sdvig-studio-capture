@@ -1,0 +1,496 @@
+name: Install studio capture and private studio links
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply reviewed capture integration
+        shell: bash
+        run: |
+          cat > /tmp/studio-capture.patch <<'SDVIG_PATCH'
+          diff --git a/README.md b/README.md
+          --- a/README.md
+          +++ b/README.md
+          @@ -1,17 +1,21 @@
+          -# Сдвиг · Студия
+          +# Сдвиг · Студия — версия со съёмкой
+          +
+          +[Открыть GitHub Pages](https://troetochkin.github.io/sdvig-studio-capture/) · [Приватная библиотека](https://sdvig-studio-capture.fairjuice64.chatgpt.site/) · [Демонстрационная книга](https://troetochkin.github.io/sdvig-book-3d-capture/).
+          +
+          +Съёмка: кнопка камеры в редакторе и плеере; Alt+Shift+S — PNG, Alt+Shift+R — старт/стоп видео. Выберите вкладку с книгой в системном диалоге браузера. Видео и PNG сохраняются локально, PDF и черновики — в собственном закрытом хранилище студии. Ссылки на опубликованные книги доступны владельцу; независимый HTML можно скачать и передать отдельно.
+           
+           Редактор интерактивных 3D-книг. В основной книге Марины Устиновской «Генеративный дизайн как проектирование пространства возможностей» 127 страниц. После обложки идут 63 разворота. Содержание на странице 4 открывает главы в режиме чтения. Можно загрузить свой PDF, подобрать бумагу и переплёт, выставить свет, снять движение камеры и собрать ролик из сцен.
+           
+           ## Загрузить PDF и поделиться книгой
+           
+          -1. Откройте [3D Studio на GitHub Pages](https://kezend.github.io/sdvig-studio/) и нажмите [«Загрузить PDF»](https://kezend.github.io/sdvig-studio/?upload=1). Подойдёт один PDF до 400 МБ и 300 листов. Можно перетащить его прямо на страницу.
+          -2. Нажмите «Продолжить в студии». Если потребуется, войдите в [личную библиотеку](https://sdvig-studio.kezend.chatgpt.site/github) или создайте аккаунт. Держите исходную вкладку открытой до появления предпросмотра.
+          +1. Откройте [3D Studio на GitHub Pages](https://troetochkin.github.io/sdvig-studio-capture/) и нажмите [«Загрузить PDF»](https://troetochkin.github.io/sdvig-studio-capture/?upload=1). Подойдёт один PDF до 400 МБ и 300 листов. Можно перетащить его прямо на страницу.
+          +2. Нажмите «Продолжить в студии». Если потребуется, войдите в [личную библиотеку](https://sdvig-studio-capture.fairjuice64.chatgpt.site/github) или создайте аккаунт. Держите исходную вкладку открытой до появления предпросмотра.
+           3. Проверьте разметку страниц, введите название и нажмите «Создать книгу». Она появится в «Моих книгах» как черновик.
+           4. Настройте книгу и нажмите «Опубликовать». Подтвердите публикацию в открывшемся окне. Скопируйте ссылку или скачайте QR-код. В поле «Начало» можно выбрать конкретный разворот.
+           
+          -[Разворот 116–117 в «Сдвиге»](https://kezend.github.io/sdvig-book-3d/#studio/116) открывается без аккаунта. При обновлении опубликованной версии адрес сохраняется. Если снять книгу с публикации, ссылка перестанет работать. Для книг с паролем используется прямой адрес плеера.
+          +[Разворот 116–117 в «Сдвиге»](https://troetochkin.github.io/sdvig-book-3d-capture/#studio/116) открывается без аккаунта. При обновлении опубликованной версии адрес сохраняется. Если снять книгу с публикации, ссылка перестанет работать. Для книг с паролем используется прямой адрес плеера.
+           
+          -GitHub Pages обслуживает главную страницу, демонстрацию, автономный редактор и адреса чтения. Загрузка, учётные записи и хранение книг работают в [онлайн-студии](https://sdvig-studio.kezend.chatgpt.site/). Пользовательские файлы не попадают в репозиторий. Если браузер заблокировал новую вкладку, нажмите «Выбрать PDF в библиотеке».
+          +GitHub Pages обслуживает главную страницу, демонстрацию, автономный редактор и адреса чтения. Загрузка, учётные записи и хранение книг работают в [онлайн-студии](https://sdvig-studio-capture.fairjuice64.chatgpt.site/). Пользовательские файлы не попадают в репозиторий. Если браузер заблокировал новую вкладку, нажмите «Выбрать PDF в библиотеке».
+           
+           ## Автономный редактор
+           
+          diff --git a/read/index.html b/read/index.html
+          --- a/read/index.html
+          +++ b/read/index.html
+          @@ -5,7 +5,7 @@
+             <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+             <meta name="referrer" content="no-referrer">
+             <meta name="robots" content="noindex,nofollow">
+          -  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; font-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-src https://sdvig-studio.kezend.chatgpt.site; base-uri 'none'; form-action 'none'">
+          +  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; font-src 'self'; img-src 'self'; style-src 'unsafe-inline'; frame-src https://sdvig-studio-capture.fairjuice64.chatgpt.site; base-uri 'none'; form-action 'none'">
+             <link rel="icon" href="../studio/public/favicon.svg">
+             <title>Сдвиг — чтение книги</title>
+             <style>
+          @@ -25,6 +25,6 @@
+               <noscript>Для просмотра 3D-книги включите JavaScript.</noscript>
+               <a id="direct" hidden>Открыть книгу напрямую</a><a href="../">Перейти в студию</a>
+             </main>
+          -  <iframe title="Интерактивная 3D-книга" referrerpolicy="no-referrer" allow="clipboard-write; web-share" allowfullscreen hidden></iframe>
+          +  <iframe title="Интерактивная 3D-книга" referrerpolicy="no-referrer" allow="clipboard-write; web-share; display-capture" allowfullscreen hidden></iframe>
+           </body>
+           </html>
+          diff --git a/reader/README.md b/reader/README.md
+          --- a/reader/README.md
+          +++ b/reader/README.md
+          @@ -1,10 +1,10 @@
+           # Сдвиг
+           
+          -[Открыть 3D-книгу](https://kezend.github.io/sdvig-book-3d/) · [Читать с начала](https://kezend.github.io/sdvig-book-3d/#reading) · [Флэтплан](https://kezend.github.io/sdvig-book-3d/#flatplan) · [Содержание](https://kezend.github.io/sdvig-book-3d/#reading/2)
+          +[Открыть 3D-книгу](https://troetochkin.github.io/sdvig-book-3d-capture/) · [Читать с начала](https://troetochkin.github.io/sdvig-book-3d-capture/#reading) · [Флэтплан](https://troetochkin.github.io/sdvig-book-3d-capture/#flatplan) · [Содержание](https://troetochkin.github.io/sdvig-book-3d-capture/#reading/2)
+           
+           «Генеративный дизайн как проектирование пространства возможностей» — визуальное исследование на 125 страницах. В книге можно листать развороты, загибать уголки, менять свет и рассматривать открытый переплёт. Просмотрщик также открывает собственные PDF.
+           
+          -[![Разворот книги «Сдвиг»](art/still-0.jpg)](https://kezend.github.io/sdvig-book-3d/)
+          +[![Разворот книги «Сдвиг»](art/still-0.jpg)](https://troetochkin.github.io/sdvig-book-3d-capture/)
+           
+           ## Формат и материал
+           
+          @@ -14,7 +14,7 @@
+           
+           ## Показ за 40 секунд
+           
+          -[Запустить показ с разворотом 98–99](https://kezend.github.io/sdvig-book-3d/#flight/99?view=show). В «Полёте» нажмите **Показ 40 с**. Камера пройдёт вдоль шва, покажет раскрытие книги и пролетит между разворотами. На световом столе поднимется выбранная пара. В финале обе страницы вернутся к корешку.
+          +[Запустить показ с разворотом 98–99](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/99?view=show). В «Полёте» нажмите **Показ 40 с**. Камера пройдёт вдоль шва, покажет раскрытие книги и пролетит между разворотами. На световом столе поднимется выбранная пара. В финале обе страницы вернутся к корешку.
+           
+           Двигайте мышью или коснитесь экрана, чтобы увидеть управление. Пробел ставит показ на паузу и возобновляет его, стрелки переключают сцены, Esc возвращает прежний ракурс. После финала нажмите ▶ для повтора. Камера не требуется. Если включить её заранее, тень вашей руки заменит постановочное движение.
+           
+          @@ -22,9 +22,9 @@
+           
+           Все шесть режимов разлёта сохраняют пары из книги. Первый лист идёт отдельно, за ним следуют 62 разворота. Ссылка на страницу 105 открывает 104–105. Следующий шаг ведёт к 106–107.
+           
+          -В [Веере](https://kezend.github.io/sdvig-book-3d/#flight/104?view=fan) раздвигайте развороты ползунком «Размах». В [Орбите](https://kezend.github.io/sdvig-book-3d/#flight/124?view=ring) меняйте наклон кольца. «Веер» останавливается на 124–125, «Орбита» переходит к титулу. Проведите вбок для выбора, вверх для увеличения и вниз для возврата. Колесо и ползунок под разворотом позволяют быстро пролистать книгу.
+          +В [Веере](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/104?view=fan) раздвигайте развороты ползунком «Размах». В [Орбите](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/124?view=ring) меняйте наклон кольца. «Веер» останавливается на 124–125, «Орбита» переходит к титулу. Проведите вбок для выбора, вверх для увеличения и вниз для возврата. Колесо и ползунок под разворотом позволяют быстро пролистать книгу.
+           
+          -На [3D-столе](https://kezend.github.io/sdvig-book-3d/#flight/98?view=table) потяните за любую половину разворота. В режиме [На просвет](https://kezend.github.io/sdvig-book-3d/#flight/98?view=glass) наложите одну пару на другую, чтобы сравнить композиции. Раскладка меняется только в просмотрщике.
+          +На [3D-столе](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/98?view=table) потяните за любую половину разворота. В режиме [На просвет](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/98?view=glass) наложите одну пару на другую, чтобы сравнить композиции. Раскладка меняется только в просмотрщике.
+           
+           | Действие | Управление |
+           |---|---|
+          @@ -54,7 +54,7 @@
+           
+           ## Разлёт и показ руками
+           
+          -В режиме **Полёт** нажмите **Разлёт**. [Волна](https://kezend.github.io/sdvig-book-3d/#flight/114?view=wave) изгибает ленту из разворотов, [Архив](https://kezend.github.io/sdvig-book-3d/#flight/114?view=archive) раскладывает книгу по сетке, [Тоннель](https://kezend.github.io/sdvig-book-3d/#flight/114?view=tunnel) проводит камеру между парами. Потяните за фон, чтобы повернуть сцену. В «Волне» ведите по развороту вдоль ленты, в «Тоннеле» ведите вверх или вниз. Клик по любой половине приближает весь разворот. Esc возвращает к прежнему моменту и ракурсу. Нажмите **Собрать**, чтобы вернуться к книге. Вёрстка, обложка и загнутые углы сохраняются. Режим работает и с локальным PDF.
+          +В режиме **Полёт** нажмите **Разлёт**. [Волна](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/114?view=wave) изгибает ленту из разворотов, [Архив](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/114?view=archive) раскладывает книгу по сетке, [Тоннель](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/114?view=tunnel) проводит камеру между парами. Потяните за фон, чтобы повернуть сцену. В «Волне» ведите по развороту вдоль ленты, в «Тоннеле» ведите вверх или вниз. Клик по любой половине приближает весь разворот. Esc возвращает к прежнему моменту и ракурсу. Нажмите **Собрать**, чтобы вернуться к книге. Вёрстка, обложка и загнутые углы сохраняются. Режим работает и с локальным PDF.
+           
+           Для показа откройте **Жесты → Включить камеру**. При первом запуске нужен интернет для загрузки MediaPipe. Видео обрабатывается в браузере. В кадре должны быть видны ладони целиком. Кнопка **Полёт без меню** скрывает панель и оставляет камеру включённой. Закрытие панели крестиком отключает её. Без камеры доступны те же действия с клавиатуры.
+           
+          @@ -83,13 +83,13 @@
+           
+           | Что открыть | Ссылка |
+           | --- | --- |
+          -| Страница 115 | [#reading/115](https://kezend.github.io/sdvig-book-3d/#reading/115) |
+          -| Разворот 114–115 | [#reading/114-115](https://kezend.github.io/sdvig-book-3d/#reading/114-115) |
+          -| Флэтплан на странице 60 | [#flatplan/60](https://kezend.github.io/sdvig-book-3d/#flatplan/60) |
+          -| Студия, вид сверху | [#studio/114?view=top](https://kezend.github.io/sdvig-book-3d/#studio/114?view=top) |
+          -| Студия со светом «Кобальт» | [#studio/114?light=3](https://kezend.github.io/sdvig-book-3d/#studio/114?light=3) |
+          -| Переплёт крупным планом | [#binding/macro](https://kezend.github.io/sdvig-book-3d/#binding/macro) |
+          -| Облёт и студийные кадры | [#flight/114](https://kezend.github.io/sdvig-book-3d/#flight/114) · [#frames/1](https://kezend.github.io/sdvig-book-3d/#frames/1) |
+          +| Страница 115 | [#reading/115](https://troetochkin.github.io/sdvig-book-3d-capture/#reading/115) |
+          +| Разворот 114–115 | [#reading/114-115](https://troetochkin.github.io/sdvig-book-3d-capture/#reading/114-115) |
+          +| Флэтплан на странице 60 | [#flatplan/60](https://troetochkin.github.io/sdvig-book-3d-capture/#flatplan/60) |
+          +| Студия, вид сверху | [#studio/114?view=top](https://troetochkin.github.io/sdvig-book-3d-capture/#studio/114?view=top) |
+          +| Студия со светом «Кобальт» | [#studio/114?light=3](https://troetochkin.github.io/sdvig-book-3d-capture/#studio/114?light=3) |
+          +| Переплёт крупным планом | [#binding/macro](https://troetochkin.github.io/sdvig-book-3d-capture/#binding/macro) |
+          +| Облёт и студийные кадры | [#flight/114](https://troetochkin.github.io/sdvig-book-3d-capture/#flight/114) · [#frames/1](https://troetochkin.github.io/sdvig-book-3d-capture/#frames/1) |
+           
+           ## Открытие PDF из редактора
+           
+          diff --git a/reader/index.html b/reader/index.html
+          --- a/reader/index.html
+          +++ b/reader/index.html
+          @@ -6,7 +6,7 @@
+           <meta property="og:title" content="Сдвиг — книга в 3D">
+           <meta property="og:type" content="website">
+           <meta property="og:description" content="125 страниц о генеративном дизайне. Интерактивная книга с открытым переплётом.">
+          -<meta property="og:image" content="https://kezend.github.io/sdvig-book-3d/art/still-0.jpg?v=d99af5a00d10">
+          +<meta property="og:image" content="https://troetochkin.github.io/sdvig-book-3d-capture/art/still-0.jpg?v=d99af5a00d10">
+           <link rel="icon" type="image/svg+xml" href="icon.svg">
+           
+           
+          @@ -354,4 +354,6 @@
+           <script defer src="viewer/hands.js?v=8.0"></script>
+           <script defer src="viewer/space.js?v=10.8"></script>
+           
+          +<script defer src="viewer/capture.js?v=1"></script>
+          +
+           </body></html>
+          diff --git a/studio/components/Editor.module.css b/studio/components/Editor.module.css
+          --- a/studio/components/Editor.module.css
+          +++ b/studio/components/Editor.module.css
+          @@ -699,3 +699,8 @@
+           .editor[data-large=true] .live { height:100dvh; border-radius:0; margin:0 }
+           .editor[data-large=true] .reopen { top:12px; right:12px; min-height:36px; font-size:14px; opacity:.68 }
+           .editor[data-large=true] .reopen:is(:hover,:focus-visible){ opacity:1 }
+          +
+          +.captureHost{display:inline-flex;flex:none;align-items:center}
+          +:global(body.sdvig-capture-clean) .editor{display:block!important;padding:0!important;background:#111!important}
+          +:global(body.sdvig-capture-clean) .editor :is(.header,.rail,.inspector){display:none!important}
+          +:global(body.sdvig-capture-clean) .editor .live{height:100dvh!important;border-radius:0!important;margin:0!important;visibility:visible!important;position:relative!important}
+          diff --git a/studio/components/Editor.tsx b/studio/components/Editor.tsx
+          --- a/studio/components/Editor.tsx
+          +++ b/studio/components/Editor.tsx
+          @@ -20,6 +20,7 @@
+           import css from './Editor.module.css';
+           import {Review} from './Team';
+           import {CameraStudio} from './CameraStudio';
+          +import {mountCapture} from '@/lib/capture.mjs';
+           
+           type LocalImport={busy:boolean;demo:boolean;open:(file:File|null,flush:()=>Promise<boolean>)=>void};
+           type Props={book:Book;onChange:(b:Book)=>void;onHome:()=>void;onPanel:(s:Sheet)=>void;importer?:LocalImport};
+          @@ -112,6 +113,20 @@
+               rig(null);send('stop');inspector.current?.scrollTo(0,0)
+             }
+             const [large,expand]=useState(false);
+          +  const captureHost=useRef<HTMLSpanElement>(null);
+          +  const captureLarge=useRef(large);captureLarge.current=large;
+          +  useEffect(()=>{
+          +    let previous=false;
+          +    const capture=mountCapture({mount:captureHost.current,mode:'editor',onClean:(on:boolean)=>{
+          +      if(on){previous=captureLarge.current;expand(true)}else expand(previous)
+          +    }});
+          +    function shortcut(event:MessageEvent){
+          +      if(event.source!==frame.current?.contentWindow||event.origin!==location.origin||event.data?.type!=='sdvig-capture-hotkey')return;
+          +      capture?.handle(event.data.code)
+          +    }
+          +    window.addEventListener('message',shortcut);
+          +    return ()=>{window.removeEventListener('message',shortcut);capture?.dispose()}
+          +  },[book.id]);
+             const preference=(key:string,base:string)=>{try{return window.localStorage.getItem('sdvig-ui-'+key)||base}catch{return base}};
+             const [quick,simplify]=useState(!reviewer&&preference('mode','pro')==='quick');
+             const [dark,theme]=useState(preference('theme','light')==='dark');
+          @@ -365,6 +380,7 @@
+                  </div>
+                 </div>
+                 </div>}
+          +      <span ref={captureHost} className={css.captureHost} aria-label="Инструменты съёмки"/>
+                 {!book.role&&!offline&&<><button className={css.stats} onClick={()=>go('stats')} title="Статистика" aria-label="Статистика"><ChartColumn size={18}/><span>Статистика</span></button>
+                 <button className={css.publish} onClick={()=>go('share')}>
+                   {book.token?<Share2 size={17}/>:<Upload size={17}/>}
+          @@ -380,7 +396,7 @@
+                   <div className={css.reference}><img src={reference} alt="Зафиксированный вариант оформления"/><span>А · Зафиксировано</span></div>
+                   <div className={css.variant}><span>Б · Сейчас</span><button aria-label="Закрыть сравнение" onClick={()=>compare('')}><X size={15}/></button></div>
+                 </>}
+          -      <iframe style={rigOpen?{height:'calc(100% - 142px)'}:undefined} allow="fullscreen; autoplay; xr-spatial-tracking" ref={frame} srcDoc={offline?.html} src={offline?undefined:'/reader/index.html?preview='+book.id}
+          +      <iframe style={rigOpen?{height:'calc(100% - 142px)'}:undefined} allow="fullscreen; autoplay; xr-spatial-tracking; display-capture" ref={frame} srcDoc={offline?.html} src={offline?undefined:'/reader/index.html?preview='+book.id}
+                   title={'Предпросмотр книги «'+book.title+'»'} onLoad={sync}/>
+                 {rigOpen&&loaded&&settings.design.scenes[camera]&&<CameraStudio key={camera} index={camera} scene={settings.design.scenes[camera]} frame={frame} send={send} mount={mount} finish={finishRig}
+                  save={keys=>{
+          @@ -480,6 +496,6 @@
+                 </>}
+               </aside>
+               {tools&&<Tools name={tools} close={()=>menu(null)} navigate={changeTab} past={undo} draft={draft} restore={restoreDraft} book={book} local={offline?.copies}/>}
+          -    {large&&<button className={css.reopen} onClick={()=>expand(false)}><Minimize2 size={16}/>В редактор</button>}
+          +    {large&&<button data-capture-reopen className={css.reopen} onClick={()=>expand(false)}><Minimize2 size={16}/>В редактор</button>}
+             </main>;
+           }
+          diff --git a/studio/components/Landing.tsx b/studio/components/Landing.tsx
+          --- a/studio/components/Landing.tsx
+          +++ b/studio/components/Landing.tsx
+          @@ -29,9 +29,9 @@
+           
+           const questions = [
+             ["Какой PDF можно загрузить?", <>Подойдёт файл до {maxPDF / MiB} МБ и до {maxSheets} листов без защиты паролем. Можно загрузить отдельные страницы или развороты. Для больших файлов оставьте вкладку открытой до конца подготовки листов.</>],
+          -  ["Кто увидит мою книгу?", <>Сначала книга доступна вам и тем, кого вы пригласите в проект. После публикации можно отправить читателям ссылку и при желании защитить её паролем.</>],
+          -  ["Нужно ли читателям входить в студию?", <>Нет, книга по ссылке откроется прямо в браузере. Для защищённого издания понадобится только пароль, который вы установили.</>],
+          -  ["Можно ли встроить книгу на сайт?", <>Да. После публикации выберите вид плеера, скопируйте код для вставки и добавьте его на страницу своего сайта.</>],
+          +  ["Кто увидит мою книгу?", <>Эта версия студии закрыта и доступна только владельцу. Опубликованные книги остаются внутри приватной студии.</>],
+          +  ["Нужно ли читателям входить в студию?", <>Да, для новой частной студии требуется вход владельца. Демонстрационная книга открывается без входа.</>],
+          +  ["Можно ли встроить книгу на сайт?", <>Можно скачать автономный HTML и встроить его на свой сайт. Ссылка на книгу в закрытой библиотеке доступна только владельцу.</>],
+             ["Как попасть в каталог?", <>В «Моих книгах» выберите «Профиль автора» в меню аккаунта и откройте профиль для читателей. Затем опубликуйте книгу без пароля и добавьте её в <a href={catalog}>каталог</a>. Для каждого издания это можно решить отдельно.</>],
+           ];
+           
+          diff --git a/studio/docs/sign-in-ru.md b/studio/docs/sign-in-ru.md
+          --- a/studio/docs/sign-in-ru.md
+          +++ b/studio/docs/sign-in-ru.md
+          @@ -4,7 +4,7 @@
+           
+           ## Подготовка сайта
+           
+          -1. Выберите постоянный HTTPS-адрес. В примерах используется `https://sdvig-studio.kezend.chatgpt.site`. Если провайдер требует подтверждения владения доменом, сначала проверьте, что у вас есть такая возможность. Смена домена потребует исправить все адреса возврата.
+          +1. Выберите постоянный HTTPS-адрес. В примерах используется `https://sdvig-studio-capture.fairjuice64.chatgpt.site`. Если провайдер требует подтверждения владения доменом, сначала проверьте, что у вас есть такая возможность. Смена домена потребует исправить все адреса возврата.
+           2. Заведите приложения у нужных провайдеров и укажите точные адреса возврата ниже. Проверку начинайте на отдельном домене со своими тестовыми клиентами.
+           3. Создайте серверные переменные в защищённых настройках сайта. Не помещайте секреты в клиентскую сборку, репозиторий, браузер, чат или журналы. Не используйте префиксы `NEXT_PUBLIC_` и `VITE_`.
+           4. Последней задайте переменную `STUDIO_OIDC_ENABLED`. Обновите развёртывание сайта, чтобы сервер получил настройки. Без разрешения, подходящего домена и комплекта параметров кнопка скрыта, а сервер возвращает HTTP 404. Подлинность учётных данных проверяется при обмене кода у провайдера.
+          @@ -20,7 +20,7 @@
+           
+           ## Google
+           
+          -Создайте проект в Google Cloud, настройте Google Auth Platform, аудиторию и тестовых пользователей. Создайте OAuth-клиент типа Web application и добавьте в Authorized redirect URIs адрес `https://sdvig-studio.kezend.chatgpt.site/auth/google/return`. Сохраните параметры клиента на сервере.
+          +Создайте проект в Google Cloud, настройте Google Auth Platform, аудиторию и тестовых пользователей. Создайте OAuth-клиент типа Web application и добавьте в Authorized redirect URIs адрес `https://sdvig-studio-capture.fairjuice64.chatgpt.site/auth/google/return`. Сохраните параметры клиента на сервере.
+           
+           Студия запрашивает только `openid`. Для обмена одноразового кода применяется PKCE с S256. Перед публичным запуском проверьте режим публикации, требования к брендингу и верификации домена.
+           
+          @@ -28,7 +28,7 @@
+           
+           ## Apple
+           
+          -В Apple Developer проверьте доступность Sign in with Apple для вашей команды. Согласно инструкции Apple для веб-входа потребуется приложение в App Store с включённым Sign in with Apple. Свяжите Services ID с основным App ID. Добавьте домен `sdvig-studio.kezend.chatgpt.site` и Return URL `https://sdvig-studio.kezend.chatgpt.site/auth/apple/return`.
+          +В Apple Developer проверьте доступность Sign in with Apple для вашей команды. Согласно инструкции Apple для веб-входа потребуется приложение в App Store с включённым Sign in with Apple. Свяжите Services ID с основным App ID. Добавьте домен `sdvig-studio.kezend.chatgpt.site` и Return URL `https://sdvig-studio-capture.fairjuice64.chatgpt.site/auth/apple/return`.
+           
+           На защищённом устройстве владельца подпишите клиентский JWT ключом Sign in with Apple. Используйте ES256 и идентификатор ключа в `kid`. Укажите Team ID в `iss`, Services ID в `sub`, `https://appleid.apple.com` в `aud`. Поля `iat` и `exp` задаются в секундах Unix. Срок действия ограничен 15 777 000 секундами от текущего времени на стороне Apple. Заранее назначьте дату перевыпуска. На сервер передайте только готовый клиентский JWT. Файл `.p8` храните у владельца. За минуту до истечения токена кнопка перестаёт появляться.
+           
+          diff --git a/studio/lib/github.mjs b/studio/lib/github.mjs
+          --- a/studio/lib/github.mjs
+          +++ b/studio/lib/github.mjs
+          @@ -1,9 +1,9 @@
+           // The two origins have different responsibilities. Only the library holds
+           // sessions, PDF storage and access rules. The Pages site sends a File on
+           // request, and never receives a credential, book list or private book id.
+          -export const pagesBase='https://kezend.github.io/sdvig-studio/';
+          -export const bookBase='https://kezend.github.io/sdvig-book-3d/';
+          -export const libraryBase='https://sdvig-studio.kezend.chatgpt.site/';
+          +export const pagesBase='https://troetochkin.github.io/sdvig-studio-capture/';
+          +export const bookBase='https://troetochkin.github.io/sdvig-book-3d-capture/';
+          +export const libraryBase='https://sdvig-studio-capture.fairjuice64.chatgpt.site/';
+           export const githubOrigin=new URL(pagesBase).origin;
+           export const libraryOrigin=new URL(libraryBase).origin;
+           export const ticketKey='sdvig:pages:pickup';
+          diff --git a/studio/pages-src/read.js b/studio/pages-src/read.js
+          --- a/studio/pages-src/read.js
+          +++ b/studio/pages-src/read.js
+          @@ -1,38 +1,11 @@
+          -import {bookBase,readerTarget,libraryOrigin} from '../lib/github.mjs';
+          -
+          -// Only public editions are supported here. Preview and private library links
+          -// cannot be forwarded. Never accept an arbitrary destination from the fragment.
+          -const frame=document.querySelector('iframe'), notice=document.querySelector('main');
+          -const title=document.querySelector('h1'), direct=document.querySelector('#direct');
+          -let timer;
+          -window.addEventListener('message',event=>{
+          - if(event.source!==frame.contentWindow||event.origin!==libraryOrigin||event.data!=='sdvig:reader-open')return;
+          - if(!readerTarget(location.hash))return;
+          - clearTimeout(timer);
+          - notice.hidden=true;frame.hidden=false;frame.focus()
+          -});
+          +import {readerTarget} from '../lib/github.mjs';
+          +// A private Studio requires top-level owner authentication. Never embed
+          +// authenticated documents on a different origin, nor accept arbitrary URLs.
+           function open(){
+          - clearTimeout(timer);
+            const url=readerTarget(location.hash);
+          - frame.hidden=true;notice.hidden=false;
+          - if(!url){
+          -  frame.removeAttribute('src');
+          -  title.textContent='Ссылка на книгу неполная';
+          -  direct.hidden=true;
+          -  return
+          - }
+          - // Older links to the main edition now stay on GitHub, including the spread.
+          - if(url.startsWith(bookBase)){location.replace(url);return}
+          - title.textContent='Открываем книгу…';
+          - direct.href=url;direct.hidden=false;
+          - frame.onload=()=>{
+          -  if(frame.getAttribute('src')!==url)return;
+          -  // Even a blocked frame dispatches load. Keep a direct link available
+          -  // until the real reader has responded, instead of showing an empty frame.
+          -  frame.contentWindow.postMessage('sdvig:check-reader',libraryOrigin)
+          - };
+          - frame.src=url;
+          - timer=setTimeout(()=>{title.textContent='Книга загружается дольше обычного'},12000)
+          + if(url){location.replace(url);return}
+          + document.querySelector('h1').textContent='Ссылка на книгу неполная';
+          + document.querySelector('#direct').hidden=true;
+           }
+           window.addEventListener('hashchange',open);
+           open();
+          diff --git a/studio/public/reader/index.html b/studio/public/reader/index.html
+          --- a/studio/public/reader/index.html
+          +++ b/studio/public/reader/index.html
+          @@ -372,4 +372,6 @@
+           <script defer src="viewer/hands.js?v=8.2"></script>
+           <script defer src="viewer/space.js?v=flat-180-4"></script>
+           
+          +<script defer src="viewer/capture.js?v=1"></script>
+          +
+           </body></html>
+          diff --git a/studio/scripts/build-portable.mjs b/studio/scripts/build-portable.mjs
+          --- a/studio/scripts/build-portable.mjs
+          +++ b/studio/scripts/build-portable.mjs
+          @@ -9,7 +9,7 @@
+           const inline=s=>s.replace(/(?:\/reader\/)?viewer\/Onest-(Medium|Regular).ttf/g,(_,font)=>uri('viewer/Onest-'+font+'.ttf','font/ttf'));
+           const safe=s=>s.replace(/<\/script/gi,'<\\/script');
+           const json=s=>JSON.stringify(s).replaceAll('<','\\u003c');
+          -const bundle=async(entry)=>build({entryPoints:[entry],write:false,bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2020',outfile:'work/index.js',nodePaths:process.env.NODE_PATH?.split(':')??['../reader/node_modules'],define:{'process.env.NODE_ENV':'"production"'},external:['/reader/*'],plugins:[{name:'standalone-file',setup(api){
+          +const bundle=async(entry)=>build({entryPoints:[entry],write:false,bundle:true,format:'iife',jsx:'automatic',minify:true,target:'es2020',outfile:'work/index.js',nodePaths:[...(process.env.NODE_PATH?.split(':')??[]),'../reader/node_modules'],define:{'process.env.NODE_ENV':'"production"'},external:['/reader/*'],plugins:[{name:'standalone-file',setup(api){
+            api.onLoad({filter:/\.(tsx|jsx|js|mjs)$/},args=>{
+             if(args.path.includes('node_modules'))return;
+             let s=txt(args.path);
+          @@ -46,7 +46,7 @@
+           const player=await bundle('reader-src/space.js',true);
+           const ui=await bundle('scripts/portable.jsx');
+           const embed=s=>'<script>'+safe(s)+'</script>';
+          -const playerHTML=inline(read('index.html').replace(/<script data-public-reader>[\s\S]*?<\/script>/,'').replace(/<link rel="icon".*>/,'').replace(/<link rel="stylesheet".*>/,()=>'<style>'+read('viewer/navigation.css')+' .share,#gesture,#linkHint{display:none!important}</style>').replace(/<script defer src="viewer\/hands.*?\n<script defer src="viewer\/space.*?\n/,()=>embed('/*MODEL*/')+embed(read('viewer/zip.js'))+embed(read('viewer/hands.js'))+embed(read('viewer/encoder.js'))+embed(player.outputFiles[0].text)));
+          +const playerHTML=inline(read('index.html').replace(/<script data-public-reader>[\s\S]*?<\/script>/,'').replace(/<link rel="icon".*>/,'').replace(/<link rel="stylesheet".*>/,()=>'<style>'+read('viewer/navigation.css')+' .share,#gesture,#linkHint{display:none!important}</style>').replace(/<script defer src="viewer\/hands.*?\n<script defer src="viewer\/space.*?\n/,()=>embed('/*MODEL*/')+embed(read('viewer/zip.js'))+embed(read('viewer/hands.js'))+embed(read('viewer/encoder.js'))+embed(player.outputFiles[0].text)).replace(/<script defer src="viewer\/capture\.js[^"]*"><\/script>/,()=>embed(read('viewer/capture.js'))));
+           const starter={...initialSettings,bindingType:'open',view:'studio',start:demoInfo.flight,design:{...initialSettings.design,scenes:['cover','open','turn','wave','layers','close'].map((kind,i)=>shot({kind,page:demoInfo.flight+(i>1?2:0),seconds:i===2?3:4,light:i===0?1:5,join:i===2?'glide':'cut',move:i===2?'still':'in'}))}};
+           const mesh=JSON.parse(gunzipSync(fs.readFileSync(folder+'viewer/book.bin')));
+           for(const k in mesh.maps)mesh.maps[k]=mesh.maps[k].map(p=>uri(p,'image/webp'));
+          diff --git a/studio/scripts/build-reader.mjs b/studio/scripts/build-reader.mjs
+          --- a/studio/scripts/build-reader.mjs
+          +++ b/studio/scripts/build-reader.mjs
+          @@ -15,3 +15,7 @@
+             target: 'es2020',
+             outfile: 'public/reader/viewer/hands.js'
+           });
+          +
+          +await build({entryPoints:['reader-src/capture.js'],bundle:true,minify:true,format:'iife',target:'es2020',outfile:'public/reader/viewer/capture.js'});
+          +import {existsSync, copyFileSync} from 'node:fs';
+          +if(existsSync('../reader/viewer'))copyFileSync('public/reader/viewer/capture.js','../reader/viewer/capture.js');
+          diff --git a/studio/scripts/check-portable.mjs b/studio/scripts/check-portable.mjs
+          --- a/studio/scripts/check-portable.mjs
+          +++ b/studio/scripts/check-portable.mjs
+          @@ -17,7 +17,8 @@
+            return scripts.length
+           };
+           assert.equal(parse(html),2);
+          -assert.equal(parse(player),5);
+          +assert.equal(parse(player),6);
+          +assert.ok(player.includes("sdvig-capture-toggle")&&player.includes("getDisplayMedia"));
+           assert.ok(!player.includes('<script defer src='));
+           assert.ok(!player.includes('<link rel="stylesheet"'));
+           assert.ok(player.includes('/*MODEL*/')&&player.includes('window.port')&&player.includes('sdvig-ready'));
+          diff --git a/studio/lib/capture.mjs b/studio/lib/capture.mjs
+          new file mode 100644
+          --- /dev/null
+          +++ b/studio/lib/capture.mjs
+          @@ -0,0 +1,70 @@
+          +/* Screen capture shared by the reader, online editor, and standalone HTML.
+          +   Files stay on the device; selection is always a browser-controlled prompt. */
+          +const css = `#sdvig-capture-toggle{width:36px;min-width:36px;height:36px;min-height:36px;border-radius:10px;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;color:inherit;border:0;flex:none}#sdvig-capture-toggle:hover{background:#8882}#sdvig-capture-toggle[data-recording=true]{color:#e73119}#sdvig-capture-toggle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}#sdvig-capture-panel{position:fixed;top:max(86px,env(safe-area-inset-top));right:clamp(12px,2.2vw,38px);z-index:2147483000;width:min(315px,calc(100vw - 24px));box-sizing:border-box;padding:16px;border:1px solid #fff3;border-radius:20px;background:#17171af5;box-shadow:0 12px 40px #0005;backdrop-filter:blur(20px);color:#fff;font:14px Onest,Arial,sans-serif;display:grid;gap:12px;max-height:calc(100dvh - 100px);overflow:auto}#sdvig-capture-panel[hidden]{display:none!important}#sdvig-capture-panel .sc-head,#sdvig-capture-panel .sc-row{display:flex;align-items:center;justify-content:space-between;gap:8px}#sdvig-capture-panel h2{font-size:20px;font-weight:500;line-height:1.1;margin:0}#sdvig-capture-panel button{cursor:pointer;border:0;color:inherit;font:inherit;background:#fff2;min-height:36px;border-radius:11px;padding:8px 10px}#sdvig-capture-panel button:hover{background:#fff3}#sdvig-capture-panel .sc-row button{flex:1}#sdvig-capture-panel #sc-record{background:#e73119;color:white}#sdvig-capture-panel label{display:flex;align-items:center;gap:8px;font-size:13px}#sdvig-capture-panel input[type=checkbox]{accent-color:#e73119;width:15px;height:15px}#sdvig-capture-panel p{font-size:12px;line-height:1.45;color:#fff9;margin:0}#sdvig-capture-panel #sc-status{color:#fff;font-variant-numeric:tabular-nums}body.sdvig-capture-clean #hud,body.sdvig-capture-clean #restore,body.sdvig-capture-clean #direct,body.sdvig-capture-clean #vignette,body.sdvig-capture-clean #stopmini,body.sdvig-capture-clean #freeze,body.sdvig-capture-clean #notice,body.sdvig-capture-clean #sdvig-capture-panel,body.sdvig-capture-clean [data-capture-reopen]{visibility:hidden!important;opacity:0!important;pointer-events:none!important}@media(max-width:860px){#sdvig-capture-panel{top:128px;max-height:calc(100dvh - 140px)}}`;
+          +const wait = (ms) => new Promise(resolve => setTimeout(resolve,ms));
+          +const closeStream = stream => stream?.getTracks().forEach(track=>track.stop());
+          +export const captureKey = event => !event.repeat && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && (event.code==='KeyR'||event.code==='KeyS') ? event.code : null;
+          +export function mountCapture({mount,onClean=()=>{},mode='reader'}={}) {
+          +  if (!mount || document.getElementById('sdvig-capture-toggle')) return null;
+          +  const style=document.createElement('style'); style.textContent=css; document.head.append(style);
+          +  const button=document.createElement('button'); button.id='sdvig-capture-toggle'; button.className=mode==='reader'?'ico':''; button.type='button';
+          +  button.setAttribute('aria-label','Съёмка экрана'); button.setAttribute('aria-expanded','false');
+          +  button.title='Съёмка экрана · Alt+Shift+R / S';
+          +  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M7 5l1-2h8l1 2"/></svg>';
+          +  mount.append(button);
+          +  const panel=document.createElement('section'); panel.id='sdvig-capture-panel'; panel.hidden=true; panel.setAttribute('aria-label','Запись и скриншоты');
+          +  panel.innerHTML='<div class="sc-head"><h2>Съёмка экрана</h2><button type="button" id="sc-close" aria-label="Закрыть">×</button></div><div class="sc-row"><button type="button" id="sc-png">PNG</button><button type="button" id="sc-record">● Запись</button></div><label><input id="sc-clean" type="checkbox" checked> Только книга, без меню</label><label><input id="sc-audio" type="checkbox"> Звук вкладки (если доступен)</label><p>Выберите вкладку с книгой в окне доступа браузера. Alt+Shift+S — скриншот; Alt+Shift+R — начать или остановить запись. Файлы сохраняются локально.</p><p id="sc-status" role="status" aria-live="polite">Готово к съёмке</p>';
+          +  document.body.append(panel);
+          +  const el=id=>panel.querySelector('#'+id), cleanOpt=el('sc-clean'), audioOpt=el('sc-audio'), rec=el('sc-record'), png=el('sc-png');
+          +  const status=message=>{el('sc-status').textContent=message};
+          +  let stream=null,recorder=null,timer=null,busy=false,cleaning=false,disposed=false;
+          +  const show=open=>{if(disposed)return;panel.hidden=!open;button.setAttribute('aria-expanded',String(open))};
+          +  function clean(value){if(cleaning===value)return;cleaning=value;document.body.classList.toggle('sdvig-capture-clean',value);onClean(value)}
+          +  const errorMessage=error=>['NotAllowedError','AbortError'].includes(error?.name)?'Захват отменён или не разрешён.':error?.message||'Не удалось выполнить съёмку.';
+          +  function download(blob,extension){if(disposed||!blob?.size)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='sdvig-'+new Date().toISOString().replace(/[:.]/g,'-')+'.'+extension;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+          +  async function getScreen(audio){if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('В этом браузере нет захвата экрана. Откройте студию в Chrome или Edge на компьютере по HTTPS.');return navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:60,max:60}},audio,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude'})}
+          +  async function screenshot(){
+          +    if(busy||disposed)return;busy=true;
+          +    const prior=cleaning,temporary=!stream;let source=stream,video;
+          +    try{
+          +      if(temporary)source=await getScreen(false);
+          +      if(disposed)return;
+          +      if(cleanOpt.checked)clean(true);
+          +      video=document.createElement('video');video.muted=true;video.playsInline=true;video.srcObject=source;
+          +      await Promise.race([video.play(),wait(6000).then(()=>{throw Error('Не получен кадр. Попробуйте ещё раз.')})]);
+          +      await wait(450);
+          +      if(!video.videoWidth||!video.videoHeight)throw Error('Не получен кадр. Попробуйте ещё раз.');
+          +      const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);
+          +      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw Error('Не удалось создать PNG.');
+          +      download(blob,'png');status('PNG сохранён · '+canvas.width+' × '+canvas.height);
+          +    }catch(error){status(errorMessage(error))}
+          +    finally{if(video){video.pause();video.srcObject=null}if(temporary)closeStream(source);clean(Boolean(prior&&recorder?.state==='recording'));busy=false;if(!recorder)show(true)}
+          +  }
+          +  function stop(){if(recorder&&recorder.state!=='inactive')recorder.stop()}
+          +  function restore(message){clearInterval(timer);timer=null;closeStream(stream);stream=null;recorder=null;busy=false;clean(false);button.dataset.recording='false';rec.textContent='● Запись';audioOpt.disabled=false;cleanOpt.disabled=false;status(message);show(true)}
+          +  async function record(){
+          +    if(recorder){stop();return}if(busy||disposed)return;
+          +    if(typeof MediaRecorder==='undefined'){status('В этом браузере нет записи видео.');show(true);return}
+          +    busy=true;
+          +    try{
+          +      stream=await getScreen(audioOpt.checked);if(disposed){closeStream(stream);stream=null;return}
+          +      if(cleanOpt.checked)clean(true);await wait(450);
+          +      if(!stream?.getVideoTracks().some(track=>track.readyState==='live'))throw Error('Захват отменён.');
+          +      const types=['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm',''];
+          +      for(const type of types){if(type&&!MediaRecorder.isTypeSupported(type))continue;try{recorder=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:16000000});break}catch{}}
+          +      if(!recorder)throw Error('Нет подходящего видеокодека.');
+          +      const current=recorder,chunks=[];
+          +      current.addEventListener('dataavailable',event=>{if(event.data.size)chunks.push(event.data)});
+          +      current.addEventListener('stop',()=>{const type=current.mimeType||chunks[0]?.type||'video/webm';if(chunks.length)download(new Blob(chunks,{type}),type.includes('mp4')?'mp4':'webm');restore(chunks.length?'Видео сохранено.':'Запись остановлена без кадров.')},{once:true});
+          +      current.addEventListener('error',()=>{if(current.state!=='inactive')current.stop();else restore('Ошибка записи.')},{once:true});
+          +      stream.getVideoTracks()[0].addEventListener('ended',stop,{once:true});current.start(1000);busy=false;rec.textContent='■ Стоп';button.dataset.recording='true';audioOpt.disabled=true;cleanOpt.disabled=true;
+          +      const started=Date.now();status('Запись · 00:00');timer=setInterval(()=>{const s=Math.floor((Date.now()-started)/1000);status('Запись · '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'))},500);if(!cleanOpt.checked)show(true);
+          +    }catch(error){restore(errorMessage(error))}
+          +  }
+          +  function handle(code){if(code==='KeyS')void screenshot();if(code==='KeyR')void record()}
+          +  function keyboard(event){const code=captureKey(event);if(!code)return;event.preventDefault();event.stopImmediatePropagation();handle(code)}
+          +  function dispose(){if(disposed)return;disposed=true;clearInterval(timer);try{stop()}catch{}closeStream(stream);clean(false);window.removeEventListener('keydown',keyboard,true);window.removeEventListener('pagehide',dispose);button.remove();panel.remove();style.remove()}
+          +  button.addEventListener('click',()=>show(panel.hidden));el('sc-close').addEventListener('click',()=>show(false));png.addEventListener('click',screenshot);rec.addEventListener('click',record);
+          +  window.addEventListener('keydown',keyboard,true);window.addEventListener('pagehide',dispose,{once:true});
+          +  return {dispose,handle,show};
+          +}
+          diff --git a/studio/reader-src/capture.js b/studio/reader-src/capture.js
+          new file mode 100644
+          --- /dev/null
+          +++ b/studio/reader-src/capture.js
+          @@ -0,0 +1,7 @@
+          +import {captureKey,mountCapture} from '../lib/capture.mjs';
+          +// Embedded editor previews forward capture shortcuts to the editor, so the
+          +// top-level page holds the user-approved screen stream and stops it reliably.
+          +const preview=parent!==window&&(new URLSearchParams(location.search).has('preview')||window.portEditor===true);
+          +if(preview){
+          + window.addEventListener('keydown',event=>{const code=captureKey(event);if(!code)return;event.preventDefault();event.stopImmediatePropagation();parent.postMessage({type:'sdvig-capture-hotkey',code},window.origin==='null'||location.protocol==='file:'?'*':window.origin)},true);
+          +}else mountCapture({mount:document.querySelector('#actions')});
+          SDVIG_PATCH
+          git apply --check /tmp/studio-capture.patch
+          git apply /tmp/studio-capture.patch
+      - name: Install build dependencies
+        run: |
+          npm ci --prefix reader --no-audit --no-fund
+          npm ci --prefix studio --no-audit --no-fund
+      - name: Generate the portal, reader, and portable editor
+        working-directory: studio
+        run: |
+          npm run build:reader
+          npm run build:offline
+          npm run build:pages
+          node --test reader-src/*.test.mjs lib/*.test.mjs scripts/*.test.mjs
+          node scripts/check-operations.mjs
+      - name: Commit verified migration
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md read/index.html reader studio/components studio/docs studio/lib studio/pages-src studio/public/reader studio/reader-src studio/scripts index.html assets offline.html
+          git commit -m "Add full studio capture tools and independent private backend"
+          git push
