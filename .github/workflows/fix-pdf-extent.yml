@@ -1,0 +1,849 @@
+name: Fix PDF page count and physical book thickness
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply exact page and thickness fix
+        shell: bash
+        run: |
+          cat > /tmp/studio-pagefix.patch <<'SDVIG_PATCH'
+          diff --git a/studio/components/Upload.tsx b/studio/components/Upload.tsx
+          --- a/studio/components/Upload.tsx
+          +++ b/studio/components/Upload.tsx
+          @@ -80,7 +80,7 @@
+               void readQuota()
+               return ()=>request.abort()
+             },[source,error])
+          -  const [layout, setLayout] = useState<Layout>("auto")
+          +  const [layout, setLayout] = useState<Layout>("single")
+             const [split, setSplit] = useState<boolean[]>([])
+             const [index, setIndex] = useState(0)
+           
+          @@ -144,8 +144,8 @@
+                 active.current = next
+                 setSource(next)
+                 setTitle(book?.title ?? (file.name.replace(/\.pdf$/i, "").trim() || "Новая книга").slice(0, 120))
+          -      setLayout("auto")
+          -      setSplit(layoutFor(next.sheets, "auto"))
+          +      setLayout("single")
+          +      setSplit(layoutFor(next.sheets, "single"))
+                 setIndex(0)
+               } catch (reason) {
+                 if (!controller.signal.aborted) setError(message(reason))
+          @@ -289,8 +289,8 @@
+                     <label className={css.label}>Разметка PDF
+                       <span className={css.select}>
+                         <select value={layout} onChange={event => setMode(event.target.value as Layout)}>
+          -                <option value="auto">Автоматически</option>
+          -                <option value="single">По одной странице</option>
+          +                <option value="single">По одной странице (как в PDF)</option>
+          +                <option value="auto">Автоматические развороты</option>
+                           <option value="spread">Все листы — развороты</option>
+                           <option value="mixed" disabled={split.length < 2}>Обложка и развороты</option>
+                           <option value="custom">Вручную по листам</option>
+          @@ -298,7 +298,7 @@
+                         <ChevronDown size={18} />
+                       </span>
+                     </label>
+          -          <p className={css.hint}>{trim?.mixed?'В PDF разные размеры. Для книги выбран самый частый формат. Остальные листы впишутся без обрезки.':split[0]&&layout==='auto'?'Если это альбомные страницы, выбери «По одной странице».':'Проверь линию сгиба. Для узких разворотов выбери «Все листы — развороты».'}</p>
+          +          <p className={css.hint}>{trim?.mixed?'В PDF разные размеры. Для книги выбран самый частый формат. Остальные листы впишутся без обрезки.':layout==='single'?'Число страниц книги равно числу страниц PDF. Альбомные страницы остаются целыми.':'Развороты разделяются на две страницы. Для точного совпадения с PDF выбери «По одной странице».'}</p>
+                     <div className={css.summary} aria-live="polite"><span>{pages(total)}</span> <strong>{trimLabel(trim)}</strong></div>
+                   </div>
+                 </div>
+          diff --git a/studio/lib/design.mjs b/studio/lib/design.mjs
+          --- a/studio/lib/design.mjs
+          +++ b/studio/lib/design.mjs
+          @@ -93,7 +93,7 @@
+           export function bookProfile(standard,weight=140,paper=papers.silk){
+            const stiffness=weight/140;
+            const bulk=Math.max(.56,Math.min(1.75,stiffness**.72*paper.bulk));
+          - return {...standard,depth:standard.depth*bulk,pile:standard.pile*bulk,
+          + return {...standard,depth:(standard.cover??0)+(standard.depth-(standard.cover??0))*bulk,pile:standard.pile*bulk,
+             flexibility:standard.flexibility*Math.pow(stiffness,-.65),caliper:stiffness*paper.bulk}
+           }
+           export function usedMedia(d){return [...Object.values(d.media),...d.leaves.flatMap(s=>[s.art,s.stencil])].filter(Boolean)}
+          diff --git a/studio/lib/materials.mjs b/studio/lib/materials.mjs
+          --- a/studio/lib/materials.mjs
+          +++ b/studio/lib/materials.mjs
+          @@ -1,3 +1,4 @@
+          +import {physicalLeaves,blockRatio} from './book-extent.mjs';
+           // One-based printed folios, never PDF indices or spread numbers.
+           export const bindings={
+            open:['Открытый корешок','Сшитые тетради и жёсткие крышки'],
+          @@ -70,13 +71,17 @@
+           
+           // Ratios relative to the sewn reference model. These are viewing parameters,
+           // not a thickness quote for a print run.
+          -export function structure(type,pages){
+          +export function structure(type,pages,leaves=physicalLeaves(pages)){
+            const soft=['staples','singer','knot'].includes(type);
+          - const thick=Math.min(1,Math.max(0,pages/160));
+          + const bulk=blockRatio(leaves);
+            const flat=['otabind','swiss','coptic','wire','coil'].includes(type);
+            const pinned=['japanese','screws'].includes(type);
+          - const depth=soft?.16+.16*thick:({glue:.45+.4*thick,flap:.68,case5:1.28,case8:1.13,case9:.92,otabind:1.06,coil:.91,wire:1.08})[type]||1;
+          - return {depth,pile:soft?.28:flat?.78:type==='glue'?.87:1,
+          + const reference=soft?.286:({glue:.768,flap:.68,case5:1.28,case8:1.13,case9:.92,otabind:1.06,coil:.91,wire:1.08})[type]||1;
+          + // Cover allowance stays fixed; the paper component grows with the actual
+          + // number of leaves. Even very thin booklets no longer use a 127-page block.
+          + const cover=reference*(soft?.10:['open','case5','case8','case9','screws'].includes(type)?.30:.15);
+          + const depth=cover+(reference-cover)*bulk;
+          + return {leaves,cover,depth,pile:(soft?.28:flat?.78:type==='glue'?.87:1)*bulk,
+             ridge:flat?.19:soft?.35:pinned?1.67:type==='glue'?1.66:1,
+             open:pinned?.31:type==='glue'?.165:flat?0:soft?.08:type==='case5'?.09:.03,
+             flexibility:flat?1.07:pinned?.67:soft?1.18:1,soft,pinned,flat}
+          diff --git a/studio/reader-src/book.js b/studio/reader-src/book.js
+          --- a/studio/reader-src/book.js
+          +++ b/studio/reader-src/book.js
+          @@ -1,5 +1,6 @@
+           import * as T from 'three';
+           import {cornerScale} from './rounding.js';
+          +import {referenceLeaves,blockRatio,stacks,closedSlices} from '../lib/book-extent.mjs';
+           import {openBinding,refinePages} from './finish.mjs';
+           import {ease} from './performance.mjs';
+           import {blockWidth,defaults,looseHeight,looseThickness,thickness as caliper,trimRows} from './stock.mjs';
+          @@ -178,13 +179,13 @@
+             }
+             return {boards,title}
+           }
+          -export function makeBinding(model){
+          +export function makeBinding(model,leaves=referenceLeaves){
+             const group=new T.Group();group.name='Открытый корешок';
+          -  const {title}=assemble(model,'closed',group);
+          +  const {title}=assemble({...model,closed:closedSlices(model.closed,leaves)},'closed',group);
+             return {group,cover:map=>map&&bindMap(title,map),hit:ray=>ray.intersectObject(title,false)[0]}
+           }
+           
+          -export function makeBook(model,compact=false) {
+          +export function makeBook(model,compact=false,leaves=referenceLeaves) {
+             const group = new T.Group(); group.name='Сдвиг · Блок';
+             const {N,M,left:L,right:R,split,rx,ry}=refinePages(model,compact), K=(M+1)*(N+1);
+             const {boards,title}=assemble(model,'bindings',group);
+          @@ -273,7 +274,7 @@
+             const blockRow=blockPath.length;
+             // Three rings per leaf form a recessed seam, a bright lip and the cut face.
+             // The cross section is viewable even from table height, without a normal map.
+          -  const layers=63*3;
+          +  const layers=leaves*3;
+             const stripe=noiseTexture(256,512,(x,y,r)=>{
+               const n=y>>3;
+               return [187,215,237,245,249,241,231,199][y%8]+8*(r()-.5)+5*sin(n*2.455)+2*cos(.5*x+n);
+          @@ -282,7 +283,7 @@
+               const p=new Float32Array(3*blockRow*(layers+1)),uv=new Float32Array(2*blockRow*(layers+1)),ids=[];
+               const rgb=new Float32Array(p.length);
+               for(let j=0;j<=layers;j++)for(let i=0;i<blockRow;i++){
+          -      const k=j*blockRow+i;uv[2*k]=i/(blockRow-1)*7;uv[2*k+1]=j/(3*64);
+          +      const k=j*blockRow+i;uv[2*k]=i/(blockRow-1)*7;uv[2*k+1]=j/(3*(leaves+1));
+                 const leaf=Math.floor(j/3);
+                 const a=[.64,1,.94][j%3]*(.977+.023*cos(1.32*leaf))*(leaf%8===0&&j%3===0?.81:1);
+                 rgb[3*k]=a;rgb[3*k+1]=a*.996;rgb[3*k+2]=a*.984;
+          @@ -362,7 +363,8 @@
+             function floatSheet({g,s,lift,slip}){
+               const z=s>0?zR:zL,air=s>0?airR:airL;
+               const stack=s<0?f:1-f;
+          -    slip.visible=stack>.024&&bend>0;
+          +    const count=stacks(leaves,f);
+          +    slip.visible=(s<0?count.left:count.right)>1&&bend>0;
+               if(!slip.visible)return;
+               const p=g.attributes.position.array;
+               for(let k=0;k<K;k++){
+          @@ -384,11 +386,11 @@
+               const amount=min(1,(s>0?1-f:f)*18)*min(1,bend*3.9)*(1+.34*bend);
+               return curl*amount
+             }
+          -  let profile={pile:1,ridge:1,flexibility:1,open:0},styleChanged=false;
+          +  let profile={pile:blockRatio(leaves),ridge:1,flexibility:1,open:0},styleChanged=false;
+             // Open sewn signatures: the two printed faces meet at a shared plane.
+             // Let the boards follow the piles below it, never bend the artwork down
+             // to a fixed common board height. Keep a thin sheet at either end.
+          -  const plane=()=>base+Math.max(.074,pulp*profile.pile)+.004;
+          +  const plane=()=>base+Math.max(.004,pulp*profile.pile)+.004;
+             function boardRise(side){
+               if(!profile.layFlat)return 0;
+               const pages=side<0?f:1-f;
+          @@ -433,22 +435,28 @@
+                 for(let k=i;k<K;k+=last) {
+                   // A slight cross-grain wave is pinned to the binding, never to the camera.
+                   const y=R.p[k*3+1],phase=PI*f*10,relief=(.65*bend+.23*Math.abs(f-split))*u*u;
+          -        const wave=relief*(.012*sin(3.2*y+2*u+phase)+.003*cos(6*y-u*3));
+          +        const wave=relief*Math.min(1,blockRatio(leaves))*(.012*sin(3.2*y+2*u+phase)+.003*cos(6*y-u*3));
+                   airR[k]=edgeRise(u,y,1);airL[k]=edgeRise(u,y,-1);
+          -        const baked=R.p[k*3+2]-base;
+          -        const fold=(baked-pulp*(1-split))*(profile.ridge-1)*(1-exp(-30*u))*exp(-6*u);
+          -        const block=(baked+fold)*profile.pile;
+          -        zR[k]=base+max(.003,(block-d+rise+wave+airR[k])*hinge);
+          -        zL[k]=base+max(.003,(block+d+rise-.86*wave+airL[k])*hinge);
+          +        // The baked left and right stacks have different reference heights.
+          +        // Transfer paper between them; never reuse the thin right stack for both.
+          +        const bakedR=R.p[k*3+2]-base,bakedL=L.p[k*3+2]-base;
+          +        const ridge=(profile.ridge-1)*(1-exp(-30*u))*exp(-6*u);
+          +        const r=(bakedR+(bakedR-pulp*(1-split))*ridge)*profile.pile;
+          +        const l=(bakedL+(bakedL-pulp*split)*ridge)*profile.pile;
+          +        const minimum=Math.min(.003,caliper*(profile.caliper||1)*.5);
+          +        zR[k]=base+max(minimum,(r-d+rise+wave+airR[k])*hinge);
+          +        zL[k]=base+max(minimum,(l+d+rise-.86*wave+airL[k])*hinge);
+                 }
+               }
+               trim(xR,zR,C,S);trim(xL,zL,C,S)
+             }
+             function edgeShape({g,s}) {
+               const p=g.attributes.position.array,z=s<0?zL:zR,air=s<0?airL:airR;
+          -    const stack=s<0?f:1-f, count=3*max(1,Math.round(stack*63));
+          +    const stack=s<0?f:1-f,piles=stacks(leaves,f);
+          +    const count=3*(s<0?piles.left:piles.right);
+               const floor=base+boardRise(s);
+               g.setDrawRange(0,6*(blockRow-1)*count);
+          +    if(!count)return;
+               for(let j=0;j<=count;j++){
+                 const leaf=Math.floor(j/3),step=j%3;
+                 const linear=(leaf+[0,.19,.82][step])/(count/3);
+          @@ -740,7 +748,7 @@
+                 const width=edge?blockRow:N+1;
+                 const original=positions.slice(0,rows*width*3);
+                 const target=new Float32Array(original.length);
+          -      const pile=.005+.095*(s<0?f:1-f);
+          +      const pile=.005+.095*(profile.pile/(profile.depth||1))*(s<0?f:1-f);
+                 for(let k=0;k<rows*width;k++){
+                   const i=k*3,j=edge?blockPath[k%blockRow]*3:i;
+                   const level=edge?Math.floor(k/width)/(rows-1):1;
+          @@ -752,7 +760,7 @@
+                 }
+                 surfaces.push({g,s,original,target,width,rows,page})
+               };
+          -    for(const {g,s} of edges)add(g,s,0,true);
+          +    for(const {g,s} of edges)if(g.drawRange.count>0)add(g,s,0,true);
+               for(const {g,s,slip,lift} of slips)if(slip.visible)add(g,s,.0027-.001*lift);
+               for(const p of [left,right,underL,underR])if(p.face.visible)add(p.geo,p.s,p.verso?0:.0035,false,p);
+             }
+          diff --git a/studio/reader-src/space.js b/studio/reader-src/space.js
+          --- a/studio/reader-src/space.js
+          +++ b/studio/reader-src/space.js
+          @@ -1,3 +1,4 @@
+          +import {physicalLeaves} from '../lib/book-extent.mjs';
+           import {playerOptions} from '../lib/embed.mjs';
+           import {guides} from './guides.js';
+           import {frost,impression} from './vellum.mjs';
+          @@ -1584,7 +1585,7 @@
+            if(space||unavailable)return;
+            if(!enginePromise)enginePromise=(async()=>{
+             try{
+          -   space=studio($('stage'),await geometry(),()=>{dirty=true},frameScale(pageRatio),total,edition.artwork,notify);
+          +   space=studio($('stage'),await geometry(),()=>{dirty=true},frameScale(pageRatio),total,edition.artwork,notify,physicalLeaves(total,split));
+              space.finish(papers[edition.settings.paper],edition.settings);
+              for(const [n,r] of store)if(r.image&&!r.map&&(!r.print||r.proofs))texture(r,n);
+              $('stage').firstElementChild.addEventListener('webglcontextlost',e=>{e.preventDefault();unavailable=true;fallback()});
+          diff --git a/studio/reader-src/studio.js b/studio/reader-src/studio.js
+          --- a/studio/reader-src/studio.js
+          +++ b/studio/reader-src/studio.js
+          @@ -10,6 +10,7 @@
+           import {bookProfile,papers} from '../lib/design.mjs';
+           import {fittings3D} from './ornaments.js';
+           import {usesThread,structure} from '../lib/materials.mjs';
+          +import {physicalLeaves} from '../lib/book-extent.mjs';
+           import {bindery} from './bindings.js';
+           import {makeBook,makeBinding} from './book.js';
+           import {defaults} from './stock.mjs';
+          @@ -25,7 +26,7 @@
+            {name:'Киноварь',base:0xd32e19,key:0xffdfce,loc:[-3.46,1.18,2.55],power:2.18,sky:0xffe3d9,fill:1.05,edge:0xff411c,rim:1.34,bg:0x440e05,yaw:-.18,tilt:.46}
+           ];
+           
+          -export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,problem){
+          +export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,problem,leaves=physicalLeaves(total)){
+            const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:true});
+            renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+            renderer.outputColorSpace=T.SRGBColorSpace;
+          @@ -47,7 +48,7 @@
+              }`
+            }));
+            plate.position.z=-.42;plate.visible=false;plate.renderOrder=-2;scene.add(plate);
+          - const book=makeBook(model,innerWidth<700);
+          + const book=makeBook(model,innerWidth<700,leaves);
+            const block=new T.Group(),closed=new T.Group();
+            block.scale.set(trim.x,trim.y,trim.x);closed.scale.copy(block.scale);
+            block.add(book.group);scene.add(block,closed);
+          @@ -90,7 +91,7 @@
+            floor.position.z=-.003;floor.receiveShadow=true;scene.add(floor);
+            const room=stageUniforms(),set=scenography(scene,floor,trim,room,renderer);
+            const background=new T.Color();
+          - const cut=makeBinding(model);
+          + const cut=makeBinding(model,leaves);
+            const corners=boardCorners(book.group,cut.group);
+            const fuzz=cut.group.getObjectByName('Волокна нити');
+            cut.group.visible=false;closed.add(cut.group);
+          @@ -339,7 +340,7 @@
+            for(const parent of [book.group,cut.group])parent.traverse(o=>{if(o.isMesh)patch(o)});
+           
+            const dress=bindery(book.group,cut.group,patch,trim);
+          - let exposed=true,design='open',profile=structure('open',total);
+          + let exposed=true,design='open',profile=structure('open',total,leaves);
+            let keep=null,current=null,placements=new Map();
+            const extras=fittings3D(book.group,cut.group,()=>{
+             field?.finish(current.design.build.corner,extras.file);
+          @@ -433,7 +434,7 @@
+               mat.metalness=k===3?.34:0
+              }
+              setLight();
+          -   profile=bookProfile(structure(design,total),d.weight,paper);profile.weight=d.weight;profile.corner=d.build.corner;corners(d.build);
+          +   profile=bookProfile(structure(design,total,leaves),d.weight,paper);profile.weight=d.weight;profile.corner=d.build.corner;corners(d.build);
+              foil.value.set(['plain','gold','silver','copper','relief','stamp','varnish'].indexOf(d.finish),d.strength/100,d.wear/100,0);
+              closed.scale.z=trim.x*profile.depth;
+              closed.position.z=restZ=trim.x*(design==='wire'||design==='coil'?.046:design==='japanese'?.012:0);
+          diff --git a/studio/scripts/portable.jsx b/studio/scripts/portable.jsx
+          --- a/studio/scripts/portable.jsx
+          +++ b/studio/scripts/portable.jsx
+          @@ -63,7 +63,10 @@
+           async function load(data){
+            const found=await store(data.book.versionId).catch(()=>null);
+            if(found?.settings){
+          -  found.settings.design=design(found.settings.design,found.pages);data.book=found;
+          +  // Geometry must come from the file just imported, never stale auto-split metadata.
+          +  const {pages,split,trim}=data.book;
+          +  const settings={...found.settings,start:Math.min(pages,Math.max(1,Number(found.settings.start)||1)),design:design(found.settings.design,pages)};
+          +  data.book={...found,pages,split,trim,settings};
+            }
+            // A recovery draft may reference media even before the first full save.
+            const {book}=data,copies=await store('copies-'+book.versionId).catch(()=>[])||[];
+          @@ -76,7 +79,7 @@
+            const signal=new AbortController().signal;
+            const source=await inspect(file,signal,true);
+            try{
+          -  const split=layoutFor(source.sheets,'auto'),trim=trimOf(source.sheets,split),images=[];
+          +  const split=layoutFor(source.sheets,'single'),trim=trimOf(source.sheets,split),images=[];
+             const id='pdf-'+source.digest;
+             // Reserve enough space for every page and the base64 data URL header.
+             let remaining=210000000;
+          @@ -89,7 +92,7 @@
+               images.push(url);remaining-=url.length;
+              }finally{canvas.width=canvas.height=1}
+             }
+          -  return load({book:{...base.book,versionId:id,author:'',split,trim,pages:split.length+split.filter(Boolean).length,title:file.name.slice(0,-4),settings:{...initialSettings,view:'studio',start:split.length>1?2:1}},media:{},images,geometry:base.geometry})
+          +  return load({book:{...base.book,versionId:id,author:'',split,trim,pages:source.pdf.count,title:file.name.slice(0,-4),settings:{...initialSettings,view:'studio',start:split.length>1?2:1}},media:{},images,geometry:base.geometry})
+            }finally{await source.pdf.close()}
+           }
+           function Root({initial}){
+          diff --git a/studio/lib/book-extent.mjs b/studio/lib/book-extent.mjs
+          new file mode 100644
+          --- /dev/null
+          +++ b/studio/lib/book-extent.mjs
+          @@ -0,0 +1,32 @@
+          +// PDF pages are printed faces. Two faces form one physical leaf; an odd
+          +// final page has an unnumbered blank reverse. The original mesh has 63 leaves.
+          +export const referenceLeaves=63;
+          +export function physicalLeaves(pages,split=false){
+          + const faces=Array.isArray(split?.slots)?split.slots.length:pages;
+          + if(!Number.isFinite(faces)||faces<1)return 1;
+          + return Math.max(1,Math.ceil(faces/2));
+          +}
+          +export const blockRatio=leaves=>Math.max(1,leaves)/referenceLeaves;
+          +export function stacks(leaves,fraction){
+          + const left=Math.round(leaves*Math.max(0,Math.min(1,fraction)));
+          + return {left,right:leaves-left};
+          +}
+          +// Resample the closed model's individual fore-edge strips, not just its
+          +// outside dimensions. Retain the reference profiles and the overall Z
+          +// interval; the selected binding/paper thickness scales the interval.
+          +export function closedSlices(items,leaves){
+          + const source=items.filter(item=>item.mat==='Срез');
+          + if(!source.length||source.length===leaves)return items;
+          + const bounds=source.map(item=>{
+          +  const z=item.p.filter((_,i)=>i%3===2);
+          +  return [Math.min(...z),Math.max(...z)];
+          + });
+          + const lo=Math.min(...bounds.map(b=>b[0])),hi=Math.max(...bounds.map(b=>b[1]));
+          + const pitch=(hi-lo)/leaves;
+          + const resampled=Array.from({length:leaves},(_,i)=>{
+          +  const n=Math.min(source.length-1,Math.floor((i+.5)*source.length/leaves));
+          +  const item=source[n],[a,b]=bounds[n],height=Math.max(1e-8,b-a);
+          +  return {...item,p:item.p.map((v,k)=>k%3===2?lo+i*pitch+(v-a)/height*pitch*(i===leaves-1?1:.977):v)};
+          + });
+          + return [...items.filter(item=>item.mat!=='Срез'),...resampled];
+          +}
+          diff --git a/studio/lib/book-extent.test.mjs b/studio/lib/book-extent.test.mjs
+          new file mode 100644
+          --- /dev/null
+          +++ b/studio/lib/book-extent.test.mjs
+          @@ -0,0 +1,57 @@
+          +import test from 'node:test';
+          +import assert from 'node:assert/strict';
+          +import {physicalLeaves,stacks,blockRatio,closedSlices} from './book-extent.mjs';
+          +import {structure,bindings} from './materials.mjs';
+          +import {bookProfile,papers} from './design.mjs';
+          +import {parseLayout} from '../reader-src/publication.mjs';
+          +import {sourceLayer,pdfLayout} from '../reader-src/pdf-layout.mjs';
+          +
+          +test('single PDF page mapping preserves exact count and order for odd, landscape and large editions',()=>{
+          + for(const count of [1,2,3,4,25,127,300]){
+          +  const layout=parseLayout({count,split:Array(count).fill(false)});
+          +  assert.equal(layout.total,count);
+          +  assert.equal(layout.split,false);
+          +  for(let n=1;n<=count;n++) assert.deepEqual(sourceLayer(layout.split,n),{ix:n-1,pair:false,right:false});
+          + }
+          + assert.equal(pdfLayout([true,true]).total,4,'explicit spread mode remains available');
+          +});
+          +test('leaf count tracks printed pages without inserting a numbered page for an odd reverse',()=>{
+          + for(const pages of [1,2,3,4,5,40,127,300,600]){
+          +  const leaves=physicalLeaves(pages);
+          +  assert.equal(leaves,Math.ceil(pages/2));
+          +  for(const f of [0,.15,.25,.5,.75,.9,1]){
+          +   const {left,right}=stacks(leaves,f);
+          +   assert.equal(left+right,leaves);
+          +   assert.ok(left>=0&&right>=0);
+          +  }
+          +  assert.deepEqual(stacks(leaves,0),{left:0,right:leaves});
+          +  assert.deepEqual(stacks(leaves,1),{left:leaves,right:0});
+          + }
+          + assert.equal(physicalLeaves(6,pdfLayout([true,false,true,false])),4);
+          + assert.equal(blockRatio(126),2);
+          +});
+          +test('all bindings scale both closed depth and open text block with page count',()=>{
+          + for(const binding of Object.keys(bindings)){
+          +  const profiles=[2,4,40,127,300].map(p=>bookProfile(structure(binding,p),140));
+          +  for(let i=1;i<profiles.length;i++){
+          +   assert.ok(profiles[i].depth>profiles[i-1].depth,binding);
+          +   assert.ok(profiles[i].pile>profiles[i-1].pile,binding);
+          +  }
+          +  const base=structure(binding,40);
+          +  assert.ok(bookProfile(base,350,papers.silk).depth>bookProfile(base,60,papers.silk).depth);
+          +  assert.ok(profiles[0].depth>0);
+          + }
+          +});
+          +test('closed book creates exactly one fore-edge strip per physical leaf',()=>{
+          + const source=Array.from({length:63},(_,i)=>({mat:'Срез',p:[0,0,i,1,1,i+.98],i:[0,1]}));
+          + const original=[{mat:'Картон',p:[0,0,0]},...source];
+          + for(const count of [1,2,20,63,64,150,300]){
+          +  const result=closedSlices(original,count);
+          +  const strips=result.filter(s=>s.mat==='Срез');
+          +  assert.equal(strips.length,count);
+          +  assert.equal(result.filter(s=>s.mat==='Картон').length,1);
+          +  assert.equal(strips[0].p[2],0);
+          +  assert.ok(Math.abs(strips.at(-1).p[5]-62.98)<1e-8);
+          +  assert.ok(strips.every(s=>s.p[5]>s.p[2]));
+          + }
+          +});
+          diff --git a/studio/scripts/check-book-extent.mjs b/studio/scripts/check-book-extent.mjs
+          new file mode 100644
+          --- /dev/null
+          +++ b/studio/scripts/check-book-extent.mjs
+          @@ -0,0 +1,41 @@
+          +import assert from 'node:assert/strict';
+          +import {readFileSync} from 'node:fs';
+          +import {gunzipSync} from 'node:zlib';
+          +import * as T from 'three';
+          +import {makeBook,makeBinding} from '../reader-src/book.js';
+          +import {bookProfile} from '../lib/design.mjs';
+          +import {structure} from '../lib/materials.mjs';
+          +import {physicalLeaves,stacks} from '../lib/book-extent.mjs';
+          +const model=JSON.parse(gunzipSync(readFileSync('public/reader/viewer/book.bin')));
+          +const originalVertices=model.closed.find(q=>q.mat==='Срез').p.length/3;
+          +let previous=0;
+          +for(const pages of [1,4,40,127,300]){
+          + const leaves=physicalLeaves(pages);
+          + const book=makeBook(model,true,leaves),closed=makeBinding(model,leaves);
+          + const profile=bookProfile(structure('glue',pages),140);
+          + book.setProfile(profile);
+          + const strips=closed.group.getObjectByName('Срез').geometry.attributes.position;
+          + assert.equal(strips.count,originalVertices*leaves);
+          + const edges=book.group.children.filter(o=>o.name==='Срез листов');
+          + const pile=new T.Vector2();
+          + for(const fraction of [0,.5,1]){
+          +  book.update({fraction,open:0,curve:0,turn:null});
+          +  const n=stacks(leaves,fraction);
+          +  const expected=[n.left,n.right];
+          +  for(let j=0;j<2;j++){
+          +   const geo=edges[j].geometry;
+          +   const rows=3*leaves+1,cols=geo.attributes.position.count/rows;
+          +   assert.equal(geo.drawRange.count,6*(cols-1)*3*expected[j]);
+          +   assert.ok(geo.attributes.position.array.slice(0,geo.drawRange.count?cols*(3*expected[j]+1)*3:0).every(Number.isFinite));
+          +  }
+          +  book.sampleBlock(pile);
+          +  assert.ok(Number.isFinite(pile.x+pile.y));
+          + }
+          + book.update({fraction:.5,open:0,curve:0,turn:null});book.sampleBlock(pile);
+          + const height=pile.x+pile.y;
+          + assert.ok(height>previous, pages+' pages did not increase open geometry');
+          + previous=height;
+          + book.shut(1);book.shut(0);
+          + console.log(pages+' PDF pages → '+leaves+' leaves; depth '+profile.depth.toFixed(3));
+          + for(const root of [book.group,closed.group])root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});
+          +}
+          diff --git a/reader/src/book.js b/reader/src/book.js
+          --- a/reader/src/book.js
+          +++ b/reader/src/book.js
+          @@ -1,3 +1,4 @@
+          +import {referenceLeaves,blockRatio,stacks,closedSlices} from './book-extent.mjs';
+           import * as T from 'three';
+           import {openBinding,refinePages} from './finish.mjs';
+           import {ease} from './performance.mjs';
+          @@ -168,13 +169,21 @@
+             }
+             return {boards,title}
+           }
+          -export function makeBinding(model){
+          +export function makeBinding(model,leaves=referenceLeaves){
+             const group=new T.Group();group.name='Открытый корешок';
+          -  const {title}=assemble(model,'closed',group);
+          -  return {group,cover:map=>map&&bindMap(title,map),hit:ray=>ray.intersectObject(title,false)[0]}
+          +  const {title}=assemble({...model,closed:closedSlices(model.closed,leaves)},'closed',group);
+          +  const edge=group.getObjectByName('Срез');
+          +  return {group,cover:map=>map&&bindMap(title,map),hit:ray=>ray.intersectObject(title,false)[0],setLeaves(n){
+          +    if(n===leaves||!edge)return;
+          +    const p=[],ids=[];
+          +    for(const item of closedSlices(model.closed,n))if(item.mat==='Срез'){
+          +      const offset=p.length/3;p.push(...item.p);for(const index of item.i)ids.push(index+offset);
+          +    }
+          +    edge.geometry.dispose();edge.geometry=geometry(p,ids);leaves=n;
+          +  }}
+           }
+           
+          -export function makeBook(model,compact=false) {
+          +export function makeBook(model,compact=false,leaves=referenceLeaves) {
+             const group = new T.Group(); group.name='Сдвиг · Блок';
+             const {N,M,left:L,right:R,split,rx,ry}=refinePages(model,compact), K=(M+1)*(N+1);
+             const {boards,title}=assemble(model,'bindings',group);
+          @@ -249,16 +258,16 @@
+             const blockRow=blockPath.length;
+             // Three rings per leaf form a recessed seam, a bright lip and the cut face.
+             // The cross section is viewable even from table height, without a normal map.
+          -  const layers=63*3;
+             const stripe=noiseTexture(256,512,(x,y,r)=>{
+               const n=y>>3;
+               return [187,215,237,245,249,241,231,199][y%8]+8*(r()-.5)+5*sin(n*2.455)+2*cos(.5*x+n);
+             });
+          -  function cutEdge(s){
+          +  function cutEdge(s,existing){
+          +    const layers=leaves*3;
+               const p=new Float32Array(3*blockRow*(layers+1)),uv=new Float32Array(2*blockRow*(layers+1)),ids=[];
+               const rgb=new Float32Array(p.length);
+               for(let j=0;j<=layers;j++)for(let i=0;i<blockRow;i++){
+          -      const k=j*blockRow+i;uv[2*k]=i/(blockRow-1)*7;uv[2*k+1]=j/(3*64);
+          +      const k=j*blockRow+i;uv[2*k]=i/(blockRow-1)*7;uv[2*k+1]=j/(3*(leaves+1));
+                 const leaf=Math.floor(j/3);
+                 const a=[.64,1,.94][j%3]*(.977+.023*cos(1.32*leaf))*(leaf%8===0&&j%3===0?.81:1);
+                 rgb[3*k]=a;rgb[3*k+1]=a*.996;rgb[3*k+2]=a*.984;
+          @@ -269,9 +278,10 @@
+               }
+               const g=geometry(p,ids);g.setAttribute('uv',new T.BufferAttribute(uv,2));
+               g.setAttribute('color',new T.BufferAttribute(rgb,3));
+          +    if(existing){existing.g.dispose();existing.g=g;existing.obj.geometry=g;return existing}
+               const mat=new T.MeshStandardMaterial({map:stripe,color:0xfffdf8,roughness:.8,vertexColors:true,side:T.DoubleSide});
+          -    mesh(group,'Срез листов',g,mat).userData.board=s;
+          -    return {g,s};
+          +    const obj=mesh(group,'Срез листов',g,mat);obj.userData.board=s;
+          +    return {g,s,obj};
+             }
+             const edges=[cutEdge(-1),cutEdge(1)];
+             // A narrow perimeter joins both surfaces of a curled or lifted sheet.
+          @@ -318,7 +328,8 @@
+             function floatSheet({g,s,lift,slip}){
+               const z=s>0?zR:zL,air=s>0?airR:airL;
+               const stack=s<0?f:1-f;
+          -    slip.visible=stack>.024&&bend>0;
+          +    const count=stacks(leaves,f);
+          +    slip.visible=(s<0?count.left:count.right)>1&&bend>0;
+               if(!slip.visible)return;
+               const p=g.attributes.position.array;
+               for(let k=0;k<K;k++){
+          @@ -343,24 +354,26 @@
+               const last=N+1;
+               for(let i=0;i<=N;i++) {
+                 const u=i/N;
+          -      const d=(f-split)*pulp*(1-exp(-10*u));
+          +      const bulk=blockRatio(leaves),d=(f-split)*pulp*(1-exp(-10*u))*bulk;
+                 const rise=bend*.115*sin(PI*u)*(1.25-.65*u);
+                 const hinge=C+(1-C)*exp(-12*u);
+                 for(let k=i;k<K;k+=last) {
+                   // A slight cross-grain wave is pinned to the binding, never to the camera.
+                   const y=R.p[k*3+1],phase=PI*f*10,relief=(.65*bend+.23*Math.abs(f-split))*u*u;
+          -        const wave=relief*(.012*sin(3.2*y+2*u+phase)+.003*cos(6*y-u*3));
+          +        const wave=relief*Math.min(1,bulk)*(.012*sin(3.2*y+2*u+phase)+.003*cos(6*y-u*3));
+                   airR[k]=edgeRise(u,y,1);airL[k]=edgeRise(u,y,-1);
+          -        zR[k]=base+max(.003,(R.p[k*3+2]-base-d+rise+wave+airR[k])*hinge);
+          -        zL[k]=base+max(.003,(L.p[k*3+2]-base+d+rise-.86*wave+airL[k])*hinge);
+          +        zR[k]=base+max(caliper*.5,((R.p[k*3+2]-base)*bulk-d+rise+wave+airR[k])*hinge);
+          +        zL[k]=base+max(caliper*.5,((L.p[k*3+2]-base)*bulk+d+rise-.86*wave+airL[k])*hinge);
+                 }
+               }
+               trim(xR,zR,C,S);trim(xL,zL,C,S)
+             }
+             function edgeShape({g,s}) {
+               const p=g.attributes.position.array,z=s<0?zL:zR,air=s<0?airL:airR;
+          -    const stack=s<0?f:1-f, count=3*max(1,Math.round(stack*63));
+          +    const stack=s<0?f:1-f,piles=stacks(leaves,f);
+          +    const count=3*(s<0?piles.left:piles.right);
+               g.setDrawRange(0,6*(blockRow-1)*count);
+          +    if(!count)return;
+               for(let j=0;j<=count;j++){
+                 const leaf=Math.floor(j/3),step=j%3;
+                 const linear=(leaf+[0,.19,.82][step])/(count/3);
+          @@ -595,7 +608,8 @@
+                 const width=edge?blockRow:N+1;
+                 const original=positions.slice(0,rows*width*3);
+                 const target=new Float32Array(original.length);
+          -      const pile=.005+.095*(s<0?f:1-f);
+          +      const bulk=blockRatio(leaves),closedDepth=.30+.70*bulk;
+          +      const pile=.005+.095*bulk/closedDepth*(s<0?f:1-f);
+                 for(let k=0;k<rows*width;k++){
+                   const i=k*3,j=edge?blockPath[k%blockRow]*3:i;
+                   const level=edge?Math.floor(k/width)/(rows-1):1;
+          @@ -607,7 +621,7 @@
+                 }
+                 surfaces.push({g,s,original,target,width,rows,page})
+               };
+          -    for(const {g,s} of edges)add(g,s,0,true);
+          +    for(const {g,s} of edges)if(g.drawRange.count>0)add(g,s,0,true);
+               for(const {g,s,slip,lift} of slips)if(slip.visible)add(g,s,.0027-.001*lift);
+               for(const p of [left,right,underL,underR])if(p.face.visible)add(p.geo,p.s,p.verso?0:.0035,false,p);
+             }
+          @@ -659,5 +673,10 @@
+                 }
+               }
+             }
+          -  return {group,update,hit,sampleLeaf,sampleBlock,shut,land};
+          -}
+          +  return {group,update,hit,sampleLeaf,sampleBlock,shut,land,setLeaves(n){
+          +    if(n===leaves)return;
+          +    shut(0);releaseLanding();leaves=n;
+          +    for(const edge of edges)cutEdge(edge.s,edge);
+          +    f=NaN;
+          +  }};
+          +}
+          diff --git a/reader/src/studio.js b/reader/src/studio.js
+          --- a/reader/src/studio.js
+          +++ b/reader/src/studio.js
+          @@ -1,3 +1,4 @@
+          +import {physicalLeaves,blockRatio} from './book-extent.mjs';
+           import * as T from 'three';
+           import {areaShadow,leafShadow,stitchOcclusion,studioLight,tableLight,paperLight,inkRoughness,edgeLight} from './light.js';
+           import {makeBook,makeBinding} from './book.js';
+          @@ -14,7 +15,8 @@
+            {name:'Киноварь',base:0xd32e19,key:0xffdfce,loc:[-3.46,1.18,2.55],power:2.18,sky:0xffe3d9,fill:1.05,edge:0xff411c,rim:1.34,bg:0x440e05,yaw:-.18,tilt:.46}
+           ];
+           
+          -export function studio(el,model,invalidate=()=>{}){
+          +export function studio(el,model,invalidate=()=>{},pages=127,split=false){
+          + let leaves=physicalLeaves(pages,split),depth=.30+.70*blockRatio(leaves);
+            const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false});
+            renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+            renderer.outputColorSpace=T.SRGBColorSpace;
+          @@ -35,7 +37,7 @@
+              }`
+            }));
+            plate.position.z=-.42;plate.visible=false;plate.renderOrder=-2;scene.add(plate);
+          - const book=makeBook(model,innerWidth<700);
+          + const book=makeBook(model,innerWidth<700,leaves);
+            scene.add(book.group);
+            const hemi=new T.HemisphereLight(0xffffff,0xb0a294,1);
+            hemi.position.set(0,0,10);
+          @@ -74,7 +76,8 @@
+            grain.wrapS=grain.wrapT=T.MirroredRepeatWrapping;grain.repeat.set(54,54);grain.anisotropy=4;
+            const floor=new T.Mesh(new T.PlaneGeometry(110,110),new T.MeshStandardMaterial({roughness:.92,map:grain,bumpMap:grain,bumpScale:.0035}));
+            floor.position.z=-.003;floor.receiveShadow=true;scene.add(floor);
+          - const cut=makeBinding(model);
+          + const cut=makeBinding(model,leaves);
+          + cut.group.scale.z=depth;
+            const fuzz=cut.group.getObjectByName('Волокна нити');
+            cut.group.visible=false;scene.add(cut.group);
+            // One pair of Cycles light maps per set, projected in scene coordinates.
+          @@ -267,6 +270,11 @@
+            const seams=[];
+            for(const root of [book.group,cut.group])root.traverse(o=>{if(['Нить','Волокна нити','Проколы'].includes(o.name))seams.push(o)});
+            const api={
+          +  pageCount(p,sp){
+          +   leaves=physicalLeaves(p,sp);depth=.30+.70*blockRatio(leaves);
+          +   book.setLeaves(leaves);cut.setLeaves(leaves);cut.group.scale.z=depth;
+          +   renderer.shadowMap.needsUpdate=true;invalidate()
+          +  },
+             sewing(on){
+              stitches.value=+on;for(const o of seams)o.visible=on;
+              renderer.shadowMap.needsUpdate=true;invalidate()
+          @@ -362,6 +370,7 @@
+              if(book.group.visible!==drawBlock||lastShut!==shut||bodyScale!==book.group.scale.x)renderer.shadowMap.needsUpdate=true;
+              book.shut(shut);lastShut=shut;
+              book.group.scale.setScalar(bodyScale);
+          +   book.group.scale.z*=1+(depth-1)*ease((shut-.67)/.33);
+              book.group.position.z=-5*(1-bodyScale);
+              bounce.intensity=orbit?2.38:0;
+              scene.background.set(orbit?0x000000:backdrop.value);
+          diff --git a/reader/src/space.js b/reader/src/space.js
+          --- a/reader/src/space.js
+          +++ b/reader/src/space.js
+          @@ -1148,7 +1148,7 @@
+            if(space||unavailable)return;
+            if(!enginePromise)enginePromise=(async()=>{
+             try{
+          -   space=studio($('stage'),await geometry(),()=>{dirty=true});space.sewing(sewn);
+          +   space=studio($('stage'),await geometry(),()=>{dirty=true},total,split);space.sewing(sewn);
+              for(const [n,r] of store)if(r.image&&!r.map)texture(r,n);
+              $('stage').firstElementChild.addEventListener('webglcontextlost',e=>{e.preventDefault();unavailable=true;fallback()});
+             }catch(error){console.warn(error);unavailable=true}
+          @@ -1241,9 +1241,9 @@
+             if(!detected||n!==openRequest){await doc.close();return}
+             $('notice').hidden=true;
+             if(tempDoc)tempDoc.close().catch(()=>{});
+          -  tempLayout=detected;format=detected.format;
+          -  $('asSheets').hidden=format!=='rows';$('pdfmode').classList.toggle('mixedRows',format==='rows');
+          -  $('sheetHint').hidden=format!=='rows';$('titleHint').hidden=format==='rows';
+          +  tempLayout=detected;format='single';
+          +  $('asSheets').hidden=detected.format!=='rows';$('pdfmode').classList.toggle('mixedRows',detected.format==='rows');
+          +  $('sheetHint').hidden=detected.format!=='rows';$('titleHint').hidden=false;
+             select('[data-format]','format',format);customName=f.name;
+             $('filedesc').textContent=f.name+' · '+doc.count+' л. PDF';
+             tempDoc=doc;panel('import',true)
+          @@ -1259,13 +1259,13 @@
+             for(const p of new Set([1,folio(first(page)),folio(first(page)+1)]))await loadPage(p);
+             if(rev!==revision)return;
+             prior.store.forEach(v=>v.map?.dispose());prior.source?.close().catch(()=>{});
+          -  dogears.clear();busy=false;setSewing(!doc&&demoSewn);
+          +  dogears.clear();busy=false;space?.pageCount(total,split);setSewing(!doc&&demoSewn);
+             if(mode==='shot'||!space&&physical())mode=space?'studio':'read';
+             setMode(mode);
+             notify((doc?customName:'Генеративный дизайн')+' · '+total+' стр.')
+            }catch(e){
+             console.error(e);if(rev!==revision)return;
+          -  revision++;source=prior.source;setSewing(prior.sewn);split=prior.split;total=prior.total;page=prior.page;
+          +  revision++;source=prior.source;setSewing(prior.sewn);split=prior.split;total=prior.total;page=prior.page;space?.pageCount(total,split);
+             doc?.close().catch(()=>{});store.forEach(v=>v.map?.dispose());store.clear();
+             prior.store.forEach((v,k)=>{if(v.image)store.set(k,v)});busy=false;present();
+             notify('Не удалось показать новый документ. Предыдущая книга сохранена.')
+          diff --git a/reader/src/book-extent.mjs b/reader/src/book-extent.mjs
+          new file mode 100644
+          --- /dev/null
+          +++ b/reader/src/book-extent.mjs
+          @@ -0,0 +1,32 @@
+          +// PDF pages are printed faces. Two faces form one physical leaf; an odd
+          +// final page has an unnumbered blank reverse. The original mesh has 63 leaves.
+          +export const referenceLeaves=63;
+          +export function physicalLeaves(pages,split=false){
+          + const faces=Array.isArray(split?.slots)?split.slots.length:pages;
+          + if(!Number.isFinite(faces)||faces<1)return 1;
+          + return Math.max(1,Math.ceil(faces/2));
+          +}
+          +export const blockRatio=leaves=>Math.max(1,leaves)/referenceLeaves;
+          +export function stacks(leaves,fraction){
+          + const left=Math.round(leaves*Math.max(0,Math.min(1,fraction)));
+          + return {left,right:leaves-left};
+          +}
+          +// Resample the closed model's individual fore-edge strips, not just its
+          +// outside dimensions. Retain the reference profiles and the overall Z
+          +// interval; the selected binding/paper thickness scales the interval.
+          +export function closedSlices(items,leaves){
+          + const source=items.filter(item=>item.mat==='Срез');
+          + if(!source.length||source.length===leaves)return items;
+          + const bounds=source.map(item=>{
+          +  const z=item.p.filter((_,i)=>i%3===2);
+          +  return [Math.min(...z),Math.max(...z)];
+          + });
+          + const lo=Math.min(...bounds.map(b=>b[0])),hi=Math.max(...bounds.map(b=>b[1]));
+          + const pitch=(hi-lo)/leaves;
+          + const resampled=Array.from({length:leaves},(_,i)=>{
+          +  const n=Math.min(source.length-1,Math.floor((i+.5)*source.length/leaves));
+          +  const item=source[n],[a,b]=bounds[n],height=Math.max(1e-8,b-a);
+          +  return {...item,p:item.p.map((v,k)=>k%3===2?lo+i*pitch+(v-a)/height*pitch*(i===leaves-1?1:.977):v)};
+          + });
+          + return [...items.filter(item=>item.mat!=='Срез'),...resampled];
+          +}
+          diff --git a/reader/index.html b/reader/index.html
+          --- a/reader/index.html
+          +++ b/reader/index.html
+          @@ -6,7 +6,7 @@
+           <meta property="og:title" content="Сдвиг — книга в 3D">
+           <meta property="og:type" content="website">
+           <meta property="og:description" content="125 страниц о генеративном дизайне. Интерактивная книга с открытым переплётом.">
+          -<meta property="og:image" content="https://troetochkin.github.io/sdvig-book-3d-capture/art/still-0.jpg?v=d99af5a00d10">
+          +<meta property="og:image" content="https://troetochkin.github.io/sdvig-studio-capture/reader/art/still-0.jpg?v=d99af5a00d10">
+           <link rel="icon" type="image/svg+xml" href="icon.svg">
+           
+           
+          @@ -314,7 +314,7 @@
+           <div class="row"><h2>Открыть PDF</h2><button class="ico close" data-i="x" title="Закрыть"></button></div>
+           <p id="filedesc"></p><h3>Как собран PDF?</h3>
+           <div class="tray" id="pdfmode"><button id="asSheets" data-format="rows" hidden>Как в PDF</button><button data-format="single">Страница</button><button data-format="spread">Разворот</button><button data-format="mixed">Титул + развороты</button></div>
+          -<p id="sheetHint" hidden>В файле чередуются страницы и развороты. «Как в PDF» оставит одиночные страницы целыми и сохранит все пары. Файл остаётся на этом устройстве.</p><p id="titleHint">Если первый лист одиночный, а дальше идут пары страниц, выбери «Титул + развороты». PDF открывается только на вашем устройстве. Исходная книга вернётся после перезагрузки.</p>
+          +<p id="sheetHint" hidden>В файле чередуются страницы и развороты. «Как в PDF» оставит одиночные страницы целыми и сохранит все пары. Файл остаётся на этом устройстве.</p><p id="titleHint">По умолчанию каждая страница PDF остаётся одной страницей книги. Развороты доступны как отдельный режим. PDF открывается только на вашем устройстве. Исходная книга вернётся после перезагрузки.</p>
+           <button id="applyPDF" class="solid white">Открыть книгу</button>
+           </section>
+           </div>
+          diff --git a/reader/tests/prints.test.mjs b/reader/tests/prints.test.mjs
+          --- a/reader/tests/prints.test.mjs
+          +++ b/reader/tests/prints.test.mjs
+          @@ -38,7 +38,7 @@
+             assert.equal(read(photo).readUInt16BE(0),0xffd8);
+             assert.equal(read('art/mini-'+i+'.webp').toString('ascii',8,12),'WEBP');
+            }
+          - assert.ok(html.includes('sdvig-book-3d/'+photos[0]+'"'));
+          + assert.ok(html.includes('sdvig-studio-capture/reader/'+photos[0]+'"'));
+            assert.ok(html.includes('poster="art/opening.webp'+query+'"'));
+            assert.ok(html.includes('src="art/sdvig.mp4'+query+'"'));
+            assert.equal(read('art/opening.webp').toString('ascii',8,12),'WEBP');
+          diff --git a/reader/tests/book-extent.test.mjs b/reader/tests/book-extent.test.mjs
+          new file mode 100644
+          --- /dev/null
+          +++ b/reader/tests/book-extent.test.mjs
+          @@ -0,0 +1,31 @@
+          +import test from 'node:test';
+          +import assert from 'node:assert/strict';
+          +import {readFileSync} from 'node:fs';
+          +import {gunzipSync} from 'node:zlib';
+          +import * as T from 'three';
+          +import {makeBook,makeBinding} from '../src/book.js';
+          +import {physicalLeaves,stacks} from '../src/book-extent.mjs';
+          +test('reader resizes both paper stacks and closed fore edge when a different PDF is opened',()=>{
+          + const model=JSON.parse(gunzipSync(readFileSync(new URL('../viewer/book.bin',import.meta.url))));
+          + const book=makeBook(model,true),cut=makeBinding(model);
+          + const original=model.closed.find(q=>q.mat==='Срез').p.length/3;
+          + let previous=0;
+          + for(const pages of [1,4,40,127,300]){
+          +  const count=physicalLeaves(pages);
+          +  book.setLeaves(count);cut.setLeaves(count);
+          +  assert.equal(cut.group.getObjectByName('Срез').geometry.attributes.position.count,count*original);
+          +  for(const fraction of [0,.5,1]){
+          +   book.update({fraction,open:0,curve:0,turn:null});
+          +   const n=stacks(count,fraction);
+          +   const edges=book.group.children.filter(o=>o.name==='Срез листов');
+          +   for(let j=0;j<2;j++){
+          +    const g=edges[j].geometry,cols=g.attributes.position.count/(3*count+1);
+          +    assert.equal(g.drawRange.count,6*(cols-1)*3*(j?n.right:n.left));
+          +   }
+          +  }
+          +  book.update({fraction:.5,open:0,curve:0,turn:null});
+          +  const height=new T.Vector2();book.sampleBlock(height);
+          +  assert.ok(height.x+height.y>previous);previous=height.x+height.y;
+          +  book.shut(1);book.shut(0);
+          + }
+          +});
+          SDVIG_PATCH
+          git apply --check /tmp/studio-pagefix.patch
+          git apply /tmp/studio-pagefix.patch
+      - name: Install build dependencies
+        run: |
+          npm ci --prefix reader --no-audit --no-fund || npm install --prefix reader --no-audit --no-fund
+          npm ci --prefix studio --no-audit --no-fund
+      - name: Build and verify reader
+        run: |
+          npm run build --prefix reader
+          npm test --prefix reader
+      - name: Rebuild the studio and verify its physical geometry
+        working-directory: studio
+        run: |
+          npm run build:reader
+          npm run build:offline
+          npm run build:pages
+          node --test reader-src/*.test.mjs lib/*.test.mjs scripts/*.test.mjs
+          node scripts/check-operations.mjs
+          node -e "require('esbuild').buildSync({entryPoints:['scripts/check-book-extent.mjs'],bundle:true,platform:'node',format:'esm',target:'node22',nodePaths:['../reader/node_modules'],outfile:'/tmp/sdvig-extent-test.mjs'})"
+          node /tmp/sdvig-extent-test.mjs
+      - name: Commit verified updates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reader studio/components studio/lib studio/reader-src studio/scripts studio/public/reader index.html assets offline.html
+          git commit -m "Respect source PDF page count and scale both paper stacks and book depth"
+          git push
