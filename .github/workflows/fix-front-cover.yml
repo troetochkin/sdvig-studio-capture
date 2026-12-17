@@ -1,0 +1,729 @@
+name: Add page zero and the inside front cover
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply front opening fix
+        shell: bash
+        run: |
+          cat > /tmp/studio-coverfix.patch <<'SDVIG_PATCH'
+          diff --git a/reader/src/space.js b/reader/src/space.js
+          --- a/reader/src/space.js
+          +++ b/reader/src/space.js
+          @@ -62,7 +62,13 @@
+           const dogears=new Map(),store=new Map(),foldOf=p=>dogears.get(p)||{amount:0,upper:false};
+           const physical=()=>mode==='studio'||mode==='orbit'||mode==='spine',single=()=>mode==='read'&&one;
+           const first=p=>leftSlot(split,p),folio=slot=>folioAt(split,slot),valid=p=>p>=1&&p<=total;
+          -const ids=p=>single()?[p]:[folio(first(p)),folio(first(p)+1)];
+          +const ids=p=>!valid(p)?[]:single()?[p]:[folio(first(p)),folio(first(p)+1)];
+          +let coverPreview=false;
+          +const nativeOpening=()=>folio(first(1))===0;
+          +const frontOpening=()=>!single()&&!['spine','shot'].includes(mode)&&!caseInAir()&&
+          + (coverPreview&&page===1||nativeOpening()&&first(page)===first(1));
+          +const beforeOpening=()=>!frontOpening()&&first(page)===first(1);
+          +const shownIds=()=>frontOpening()?[1]:ids(page).filter(valid);
+           const views={case:{yaw:-1.115,tilt:1.022,seam:0,top:0},seam:{yaw:-1.016,tilt:1.286,seam:1,top:0},macro:{yaw:-1.09,tilt:1.27,seam:1,top:0,zoom:3.72},top:{yaw:-.016,tilt:.018,seam:0,top:1}};
+           let topDown=false,rotateMode=false;
+           let angleKey='spread',spinStart=null;
+          @@ -639,7 +645,7 @@
+            }
+            dirty=true
+           }
+          -const next=dir=>single()?page+dir:adjacent(split,page,dir);
+          +const next=dir=>coverPreview&&page===1&&!single()&&dir>0?1:single()?page+dir:adjacent(split,page,dir);
+           const val=id=>Number($(id).value),amount=id=>val(id)/100;
+           function notify(text,time=3100){clearTimeout(flash);$('notice').textContent=text;$('notice').hidden=false;flash=setTimeout(()=>$('notice').hidden=true,time)}
+           function helptext(txt){clearTimeout(helpTimer);$('caption').textContent=txt;helpTimer=setTimeout(()=>$('caption').textContent='',6200)}
+          @@ -698,20 +704,22 @@
+           function sync(){
+            if(!space)return;
+            const a=first(page),t=playing;
+          + const virtual=!t&&coverPreview&&page===1&&!film;
+            const l=t?t.left:a,r=t?t.right:a+1;
+          + const frontCover=virtual||nativeOpening()&&l===first(1);
+            const ink=slot=>map(folio(slot));
+          - const fl=foldOf(folio(l)),fr=foldOf(folio(r));
+          + const fl=foldOf(virtual?0:folio(l)),fr=foldOf(virtual?1:folio(r));
+            // At the binding the turning corner has straightened. The new face
+            // should recover its own crease, never the previous side's dog-ear.
+            const ft=foldOf(folio(t&&(t.pos<.5?t.front:t.back)));
+            const leftFree=t?ease((1-t.pos)/.28):1,rightFree=t?ease(t.pos/.28):1;
+            const fraction=p=>clamp((first(p)-(split===true?1:0))/(split?.slots?.length||2*Math.ceil(total/2)),0,1);
+          - space.update({cover:map(1),binding:mode==='spine'||caseInAir(),
+          -  left:ink(l),right:ink(r),front:ink(t?.front),back:ink(t?.back),leftUnder:ink(l-2),rightUnder:ink(r+2),leftBack:ink(l-1),rightBack:ink(r+1),
+          + space.update({frontCover,cover:map(1),binding:mode==='spine'||caseInAir(),
+          +  left:virtual?null:ink(l),right:virtual?map(1):ink(r),front:ink(t?.front),back:ink(t?.back),leftUnder:ink(l-2),rightUnder:ink(r+2),leftBack:ink(l-1),rightBack:ink(r+1),
+             direction:t?.dir,turn:t?t.pos:null,turnFold:ft.amount,turnUpper:ft.upper,
+             foldL:fl.amount*leftFree,foldR:fr.amount*rightFree,upperL:fl.upper,upperR:fr.upper,
+             grip:t?.grip,translucency:amount('translucency'),open:amount('open'),curve:amount('curve'),flexLeaf:amount('flexLeaf'),
+          -  fraction:t?lerp(fraction(page),fraction(t.target),t.progress):fraction(page)
+          +  fraction:virtual?0:t?lerp(fraction(page),fraction(t.target),t.progress):fraction(page)
+            });
+            dirty=true
+           }
+          @@ -743,8 +751,13 @@
+           on('contents',()=>navigate({mode:'read',page:2,one:true}));
+           function renderFlat(){
+            const wrap=$('flat').firstElementChild;wrap.replaceChildren();
+          - const visible=ids(page).filter(valid),solo=visible.length===1;
+          + const opening=frontOpening(),visible=shownIds(),solo=!opening&&visible.length===1;
+            $('flat').classList.toggle('one',solo);linkContents(visible);
+          + if(opening){
+          +  const inner=document.createElement('span');
+          +  inner.setAttribute('role','img');inner.setAttribute('aria-label','Внутренняя сторона обложки, страница 0');
+          +  inner.style.background='#e9e3d0';wrap.appendChild(inner)
+          + }
+            for(const p of visible){
+             const img=store.get(p)?.image;
+             if(!img){wrap.appendChild(document.createElement('span'));continue}
+          @@ -762,7 +775,7 @@
+              bindingTravel:mode==='orbit'&&!film?dolly?.binding:null,view,show:performanceFrame});return
+            }
+            if(mode==='read'){
+          -  const w=$('flat').firstElementChild,ratio=pageRatio*(ids(page).filter(valid).length===1?1:2);
+          +  const w=$('flat').firstElementChild,ratio=pageRatio*(!frontOpening()&&ids(page).filter(valid).length===1?1:2);
+             const clean=document.body.classList.contains('clean');
+             const h=Math.max(120,Math.min(innerHeight-(clean?18:innerWidth<=860&&innerHeight>590?253:innerHeight<590?132:177),(innerWidth-22)/ratio));
+             w.style.width=h*ratio+'px';w.style.height=h+'px';
+          @@ -771,17 +784,17 @@
+             if(!toc.hidden){toc.style.width=w.style.width;toc.style.height=w.style.height;toc.style.transform='translate(-50%,-50%) '+w.style.transform}
+            }else $('shot').style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')'
+           }
+          -function cornerPage(){return folio(first(page)+(activeCorner[0]==='R'?1:0))}
+          +function cornerPage(){return frontOpening()?(activeCorner[0]==='R'?1:0):folio(first(page)+(activeCorner[0]==='R'?1:0))}
+           function reflectCorner(){
+            const p=cornerPage(),f=foldOf(p);range('fold',f.upper===(activeCorner[1]==='T')?Math.round(f.amount*100):0);
+            $('fold').disabled=!valid(p);select('[data-corner]','corner',activeCorner)
+           }
+           function controls(){
+          - const ns=ids(page).filter(valid);
+          + const ns=frontOpening()?[0,1]:ids(page).filter(valid);
+            $('number').innerHTML=ns.join(' – ')+'<small>/ '+total+'</small>';
+          - $('prev').disabled=!valid(next(-1));$('next').disabled=!valid(next(1));
+          + $('prev').disabled=frontOpening()||!beforeOpening()&&!valid(next(-1));$('next').disabled=!valid(next(1));
+            $('play').disabled=$('prev').disabled&&$('next').disabled;
+          - $('scrub').max=total;$('goto').max=total;range('scrub',page);
+          + $('scrub').min=0;$('scrub').max=total;$('goto').max=total;range('scrub',frontOpening()?0:page);
+            $('layout').hidden=mode!=='read';$('physical').hidden=!physical();
+            $('original').hidden=!source;$('contents').hidden=!!source;
+            $('zoom').textContent=Math.round(100*zoom)+'%';
+          @@ -871,14 +884,20 @@
+           const turnReady=p=>ids(p).every(n=>!valid(n)||!!map(n));
+           function pullSheet(d){
+            d.pending=false;
+          - if(busy||!valid(d.target)||!turnReady(d.target)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+          + if(coverPreview||busy||!valid(d.target)||!turnReady(d.target)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+            if(!playing){
+             playing=makeTurn(d.target,true);playing.grip=d.hit.v
+            }
+            if(playing.held)positionTurn(playing,pullProgress(d.distance,d.span))
+           }
+           async function go(p,animate=true,fast=false){
+          - if(mode==='shot'||!valid(p)||playing||busy||inShow())return;
+          + const opening=p===0;
+          + if(mode==='shot'||(!opening&&!valid(p))||playing||busy||inShow())return;
+          + if(opening&&mode==='spine')return navigate({mode:'studio',page:0,one:false,look});
+          + if(opening){p=1;one=false}
+          + const virtual=opening&&!nativeOpening();
+          + if(virtual||coverPreview)animate=false;
+          + coverPreview=virtual;
+            if(caseInAir())flightPose('spread');
+            const old=first(page),to=first(p),dir=to>old?1:-1,token=++request;
+            busy=true;cacheTask++;
+          @@ -906,6 +925,9 @@
+            if(mode==='spine'){openFromCover();return}
+            if(caseInAir()){flightPose('spread',true);recordRoute();return}
+            if(manual)auto(false);
+          + if(d<0&&beforeOpening()){go(0,false);return}
+          + if(d<0&&frontOpening())return;
+          + if(coverPreview&&page===1&&d>0){go(1,false);return}
+            if(valid(next(d)))go(next(d));else if(!manual)auto(false)
+           }
+           function setMode(k,exact=false,top=false){
+          @@ -1063,7 +1085,7 @@
+           });
+           all('[data-light]').forEach(b=>b.onclick=()=>{lightMenu(false);shade(+b.dataset.light,mode!=='spine'&&mode!=='orbit');recordRoute()});
+           all('[data-corner]').forEach(b=>{b.title=({LT:'Слева сверху',LB:'Слева снизу',RT:'Справа сверху',RB:'Справа снизу'})[b.dataset.corner];b.onclick=()=>{activeCorner=b.dataset.corner;reflectCorner()}});
+          -all('[data-view]').forEach(b=>b.onclick=()=>{one=b.dataset.view==='one';resetCamera();present()});
+          +all('[data-view]').forEach(b=>b.onclick=()=>{one=b.dataset.view==='one';if(one)coverPreview=false;resetCamera();present()});
+           all('[data-format]').forEach(b=>b.onclick=()=>{format=b.dataset.format;select('[data-format]','format',format)});
+           for(const id of ['open','curve','flexLeaf','translucency','exposure','fold','interval']){
+            range(id);$(id).oninput=()=>{
+          @@ -1089,11 +1111,11 @@
+           let routing=false,routeRun=0,initialised=false,prePlan=null,planOwnsEntry=false;
+           function state(){
+            if(plan.active())return {mode:'plan',page:plan.page,individual:plan.individual};
+          - return {mode,page:currentPage(),look,one,angle:film?'show':requestedForm||(desk.active?desk.lit?'glass':desk.layout:show.goal==='out'?show.target:angleKey),focus:focusKey,top:topDown};
+          + return {mode,page:frontOpening()&&currentPage()===page?0:currentPage(),look,one,angle:film?'show':requestedForm||(desk.active?desk.lit?'glass':desk.layout:show.goal==='out'?show.target:angleKey),focus:focusKey,top:topDown};
+           }
+           function urlFor(s){return hashFor(s,total,split)}
+           function navLinks(){
+          - const page=currentPage();
+          + const page=frontOpening()?0:currentPage();
+            for(const a of all('#modes a')){
+             const k=a.dataset.mode;
+             const nextState=k==='plan'?{mode:k,page}:{mode:k,page,top:topDown||mode==='spine'&&focusKey==='top',look:look>3&&((k==='shot')!==(mode==='shot'))?1:look,one,focus:focusKey};
+          @@ -1107,7 +1129,7 @@
+            navLinks();
+            if(source)return;
+            const s=state(),hash=urlFor(s);
+          - const label=s.mode==='plan'?'':s.mode==='spine'?'':s.mode==='shot'?' · '+(look+1):' · '+ids(s.page).filter(valid).join('–');
+          + const label=s.mode==='plan'?'':s.mode==='spine'?'':s.mode==='shot'?' · '+(look+1):' · '+(s.page===0?'0–1':ids(s.page).filter(valid).join('–'));
+            document.title='Сдвиг · '+names[s.mode]+label;
+            if(hash===location.hash)return;
+            if(replace)history.replaceState({sdvig:true},'',hash);
+          @@ -1159,6 +1181,7 @@
+            if(s.mode==='shot'&&(source||!sewn))s={...s,mode:'read'};
+            resetShow();
+            const task=++routeRun;
+          + const opening=s.page===0&&['read','studio','orbit'].includes(s.mode);
+            const needed=s.mode==='plan'?0:(s.page||1);
+            routing=true;auto(false);request++;cacheTask++;busy=false;
+            playing=null;dolly=null;drag=null;pointers.clear();pinch=null;
+          @@ -1187,7 +1210,7 @@
+             // Keep the selected thumbnails visible until the new print, binding
+             // and light are ready. Never flash the previous spread on slow links.
+             hidePlan();prePlan=null;
+          -  page=needed;if(s.one!==undefined)one=s.one;
+          +  page=needed;coverPreview=opening&&!nativeOpening();if(opening)one=false;else if(s.one!==undefined)one=s.one;
+             if(s.focus)focusKey=s.focus;
+             if(s.mode==='orbit')angleKey=formations.includes(s.angle)||specialView(s.angle)?'spread':s.angle||'spread';
+             look=s.look??(look>3?1:look);
+          @@ -1529,7 +1552,7 @@
+            const swipe=Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.3;
+            if(d.type==='flip'){
+             const speed=performance.now()-d.sample<100?d.speed:0;
+          -  const finish=!abort&&!paused&&valid(d.target)&&commitPull(d.distance,d.span,speed);
+          +  const finish=!abort&&!paused&&(valid(d.target)||d.dir<0&&beforeOpening())&&commitPull(d.distance,d.span,speed);
+             if(!abort&&d.pending&&!paused)pullSheet(d);
+             if(playing?.held){
+              const a=playing;
+          @@ -1633,7 +1656,7 @@
+            if(mode==='spine'&&(k===' '||k==='enter')){openFromCover();return}
+            if(k==='arrowright'||k==='pagedown')turn(1);
+            else if(k==='arrowleft'||k==='pageup')turn(-1);
+          - else if(k==='home')desk.active?browseTo(1):go(1,false);
+          + else if(k==='home')desk.active?browseTo(1):go(0,false);
+            else if(k==='end')desk.active?browseTo(desk.count):go(total,false);
+            else if(k===' '&&mode!=='shot')$(inField()?'motion':'play').click();
+            else if(k==='0'){topDown=false;resetCamera();if(mode==='studio')recordRoute(true)}
+          diff --git a/reader/src/book.js b/reader/src/book.js
+          --- a/reader/src/book.js
+          +++ b/reader/src/book.js
+          @@ -500,7 +500,9 @@
+               ]) {
+                 ink(page,face,back);
+                 if(rebuild||last!==suction||fold!==was||upper!==wasUpper) shape(page,t,fold,upper,false,0);
+          -      const showUnder=fold>0||!!(suction&&page.s===(backwards?-1:1));
+          +      const exposed=page===left&&o.frontCover;
+          +      page.face.visible=page.verso.visible=page.rim.visible=!exposed;
+          +      const showUnder=!exposed&&(fold>0||!!(suction&&page.s===(backwards?-1:1)));
+                 under.source=below;
+                 under.face.visible=showUnder;
+                 if(showUnder) {
+          @@ -517,7 +519,7 @@
+             }
+             function hit(raycaster) {
+               group.updateWorldMatrix(true,true);
+          -    const h=raycaster.intersectObjects(pageTargets,false)[0];
+          +    const h=raycaster.intersectObjects(pageTargets.filter(o=>o.visible),false)[0];
+               if(!h)return null;
+               if(raycaster.ray.direction.z>0){
+                 const obstruction=raycaster.intersectObjects(boards.map(b=>b.obj),false)[0];
+          diff --git a/reader/src/routes.mjs b/reader/src/routes.mjs
+          --- a/reader/src/routes.mjs
+          +++ b/reader/src/routes.mjs
+          @@ -14,6 +14,7 @@
+            [117,'Текстовые источники'],[121,'Источники изображений']
+           ];
+           export function spreadAt(p,count,split=false){
+          + if(p===0)return count?[1]:[];
+            if(split?.rows)return split.rows[split.layers[p]?.slot/2]||[];
+            const start=split===true?p-((p-1)%2):p-p%2;
+            return [start,start+1].filter(n=>n>=1&&n<=count);
+          @@ -34,6 +35,7 @@
+            if(mode==='spine')return root+'/'+focus+light+(page===114?'':(light?'&':'?')+'page='+page);
+            if(mode==='orbit'&&flightViews.includes(angle))return root+'/'+page+light+(light?'&':'?')+'view='+angle;
+            if(mode==='read'){
+          +  if(page===0)return root+'/0';
+             if(one)return root+'/'+page;
+             const pair=spreadAt(page,count,split);
+             if(pair.length===1)return page===1?root:root+'/spread/'+page;
+          @@ -48,9 +50,9 @@
+            const mode=Object.hasOwn(aliases,name)?aliases[name]:'studio';
+            const opts=new URLSearchParams(query), value=tail||segment||opts.get('page')||'';
+            const bounded=(v,max,defaultValue)=>/^\d+$/.test(v)?Math.min(max,Math.max(1,Number(v))):Math.min(defaultValue,max);
+          - const page=name==='contents'||name==='toc'?Math.min(count,2):bounded(value.split(/[-–]/)[0],count,['plan','read'].includes(mode)?1:114);
+          + const page=['read','studio','orbit'].includes(mode)&&/^0(?:[-–]1)?$/.test(value)?0:name==='contents'||name==='toc'?Math.min(count,2):bounded(value.split(/[-–]/)[0],count,['plan','read'].includes(mode)?1:114);
+            const pair=name==='spread'||segment==='spread'||/^[0-9]+[-–][0-9]+$/.test(value)||opts.get('view')==='spread';
+          - const one=mode==='read'?!pair&&(!!value||name==='page'||name==='toc'||name==='contents'||narrow):narrow;
+          + const one=page===0?false:mode==='read'?!pair&&(!!value||name==='page'||name==='toc'||name==='contents'||narrow):narrow;
+            const look=mode==='shot'?bounded(segment,7,2)-1:bounded(opts.get('light'),8,2)-1;
+            const focus=['case','seam','macro','top'].includes(segment)?segment:'case';
+            const angle=mode==='orbit'&&flightViews.includes(opts.get('view'))?opts.get('view'):'spread';
+          diff --git a/reader/tests/routes.test.mjs b/reader/tests/routes.test.mjs
+          --- a/reader/tests/routes.test.mjs
+          +++ b/reader/tests/routes.test.mjs
+          @@ -26,7 +26,8 @@
+            for(const h of ['#reading/115','#page/115','#reading/page/115','#reading?page=115'])assert.equal(parseHash(h).page,115);
+            assert.equal(parseHash('#reading').page,1);
+            assert.equal(parseHash('#reading/114-115').one,false);
+          - assert.equal(parseHash('#reading/0').page,1);
+          + assert.equal(parseHash('#reading/0').page,0);
+          + assert.equal(parseHash('#reading/0').one,false);
+            assert.equal(parseHash('#reading/126').page,125);
+            assert.equal(parseHash('#bad').mode,'studio');
+            assert.equal(parseHash('#flatplan').mode,'plan');
+          @@ -46,3 +47,15 @@
+            assert.equal(parseHash('#contents').page,2);
+            assert.equal(parseHash('#contents').one,true);
+           });
+          +
+          +test('the opening position is distinct from printed folios',()=>{
+          + for(const layout of [false,true,'mixed']){
+          +  assert.deepEqual(spreadAt(0,125,layout),[1]);
+          +  assert.equal(planRows(125,false,layout).flat().length,125);
+          +  for(const mode of ['studio','read','orbit']){
+          +   const state=parseHash(hashFor({mode,page:0},125,layout),125,true);
+          +   assert.equal(state.page,0);
+          +   assert.equal(state.one,false)
+          +  }
+          + }
+          +});
+          diff --git a/studio/components/Editor.tsx b/studio/components/Editor.tsx
+          --- a/studio/components/Editor.tsx
+          +++ b/studio/components/Editor.tsx
+          @@ -66,7 +66,7 @@
+             const storageKey='sdvig:recovery:'+book.id+':'+book.versionId;
+             const [draft,setDraft]=useState<Draft>(()=>current(book));
+             const [format,setFormat]=useState(book.trim);
+          -  const [visible,showPages]=useState<number[]>([book.settings.start]);
+          +  const [visible,showPages]=useState<number[]>([Math.max(1,book.settings.start)]);
+             // The current preview can differ from the saved launch view. Keep it
+             // across inspector tabs, including selections inside the player.
+             const [previewView,setPreviewView]=useState<string>(Object.hasOwn(flights,book.settings.view)?book.settings.view:'book');
+          @@ -476,9 +476,9 @@
+                     </select><ChevronDown size={16}/></span>
+                   </label>
+                   <label className={css.field}>Страница
+          -          <input key={book.versionId+settings.start} type="number" min="1" max={book.pages} defaultValue={settings.start}
+          +          <input key={book.versionId+settings.start} type="number" min="0" max={book.pages} defaultValue={settings.start}
+                       onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
+          -            onBlur={e=>{const start=Math.min(book.pages,Math.max(1,Math.round(Number(e.target.value)||1)));e.target.value=String(start);apply({start})}}/>
+          +            onBlur={e=>{const start=Math.min(book.pages,Math.max(0,e.target.value===''?1:Math.round(Number(e.target.value)||0)));e.target.value=String(start);apply({start})}}/>
+                   </label>
+                 </div>
+                 <div className={css.rowInfo}><span>{book.pages} стр.</span><span>{trimLabel(format)}</span></div>
+          diff --git a/studio/lib/publications.ts b/studio/lib/publications.ts
+          --- a/studio/lib/publications.ts
+          +++ b/studio/lib/publications.ts
+          @@ -34,7 +34,7 @@
+               (s.vellum===undefined||Array.isArray(s.vellum)&&s.vellum.length<=600&&s.vellum.every(Number.isInteger))&&
+               (s.vellumInk===undefined||typeof s.vellumInk==='string'&&Object.hasOwn(inkStyles,s.vellumInk))&&
+               (s.translucency===undefined||Number.isFinite(s.translucency)),'Проверь параметры материалов.');
+          -  return {paper:s.paper,design:design(s.design,pages),light:s.light,binding:s.binding,start:Math.min(Math.max(1,s.start),pages),view:s.view,
+          +  return {paper:s.paper,design:design(s.design,pages),light:s.light,binding:s.binding,start:Math.min(Math.max(0,s.start),pages),view:s.view,
+               ...materials(s,pages) as Pick<Settings,'bindingType'|'thread'|'vellum'|'translucency'|'vellumInk'>};
+           }
+           export type Row = {
+          diff --git a/studio/reader-src/book.js b/studio/reader-src/book.js
+          --- a/studio/reader-src/book.js
+          +++ b/studio/reader-src/book.js
+          @@ -624,7 +624,9 @@
+                 const wasLift=page.s===lastSide?last:0;
+                 if(rebuild||lift!==wasLift||lift&&grip!==lastGrip||fold!==was||upper!==wasUpper) shape(page,t,fold,upper,false,0);
+                 const spec=page.geo.userData.leaf;
+          -      const showUnder=!!(spec&&(spec.shape!=='none'||spec.width<100||spec.height<100))||fold>0||!!lift;
+          +      const exposed=page===left&&o.frontCover&&!o.left;
+          +      page.face.visible=page.verso.visible=page.rim.visible=!exposed;
+          +      const showUnder=!exposed&&(!!(spec&&(spec.shape!=='none'||spec.width<100||spec.height<100))||fold>0||!!lift);
+                 under.source=below;
+                 const underVisible=under.face.visible;
+                 under.face.visible=showUnder;
+          @@ -657,7 +659,7 @@
+             }
+             function hit(raycaster) {
+               group.updateWorldMatrix(true,true);
+          -    const h=raycaster.intersectObjects(pageTargets,false)[0];
+          +    const h=raycaster.intersectObjects(pageTargets.filter(o=>o.visible),false)[0];
+               if(!h)return null;
+               if(raycaster.ray.direction.z>0){
+                 const obstruction=raycaster.intersectObjects(boards.map(b=>b.obj),false)[0];
+          diff --git a/studio/reader-src/publication.mjs b/studio/reader-src/publication.mjs
+          --- a/studio/reader-src/publication.mjs
+          +++ b/studio/reader-src/publication.mjs
+          @@ -19,7 +19,7 @@
+             paper:typeof paper==='string'&&Object.hasOwn(papers,paper)?paper:'silk',
+             light:Object.hasOwn(lights,light)?light:'studio',
+             binding:typeof binding==='string'&&/^#[a-f0-9]{6}$/i.test(binding)?binding:'#142544',
+          -  start:Math.min(total,Math.max(1,Math.round(Number(start))||1)),
+          +  start:Math.min(total,Math.max(0,Number.isFinite(Number(start))&&start!=null&&start!==''?Math.round(Number(start)):1)),
+             view:views.includes(view)?view:'case',...materials(settings,total)
+            }
+           }
+          diff --git a/studio/reader-src/publication.test.mjs b/studio/reader-src/publication.test.mjs
+          --- a/studio/reader-src/publication.test.mjs
+          +++ b/studio/reader-src/publication.test.mjs
+          @@ -106,3 +106,23 @@
+            ]);
+            assert(events.every(x=>x.versionId==='v2'&&x.id==='token'))
+           })
+          +
+          +test('front pastedown is a zero viewing position, never another printed page',()=>{
+          + for(const layout of [
+          +  {count:5,split:[false,false,false,false,false]},
+          +  {count:3,split:[true,true,true]},
+          +  {count:4,split:[false,true,false,true]}
+          + ]){
+          +  const {split,total}=parseLayout(layout);
+          +  assert.deepEqual(spreadAt(0,total,split),[1]);
+          +  assert.deepEqual(planRows(total,false,split).flat(),Array.from({length:total},(_,i)=>i+1));
+          +  for(const mode of ['studio','read','orbit']){
+          +   const state={mode,page:0,look:1,one:false};
+          +   const restored=parseHash(hashFor(state,total,split),total,true);
+          +   assert.equal(restored.page,0);
+          +   assert.equal(restored.one,false);
+          +  }
+          +  assert.equal(preferences({start:0},total).start,0);
+          +  assert.equal(opening(preferences({start:0,view:'studio'},total)).page,0);
+          + }
+          +});
+          diff --git a/studio/reader-src/routes.mjs b/studio/reader-src/routes.mjs
+          --- a/studio/reader-src/routes.mjs
+          +++ b/studio/reader-src/routes.mjs
+          @@ -7,7 +7,9 @@
+           export const names = {read:'Чтение',studio:'Студия',spine:'Переплёт',orbit:'Полёт',plan:'Флэтплан'};
+           const aliases = {read:'read',page:'read',spread:'read',spine:'spine',orbit:'orbit',gallery:'plan',plan:'plan',
+            ...Object.fromEntries(Object.entries(slug).map(([k,v])=>[v,k]))};
+          +// Zero is a viewing position, not a printed folio.
+           export function spreadAt(p,count,split=false){
+          + if(p===0)return count?[1]:[];
+            if(split?.rows)return split.rows[split.layers[p]?.slot/2]||[];
+            const start=split===true?p-((p-1)%2):p-p%2;
+            return [start,start+1].filter(n=>n>=1&&n<=count);
+          @@ -28,6 +30,7 @@
+            if(mode==='spine')return root+'/'+focus+light+(light?'&':'?')+'page='+page;
+            if(mode==='orbit'&&flightViews.includes(angle))return root+'/'+page+light+(light?'&':'?')+'view='+angle;
+            if(mode==='read'){
+          +  if(page===0)return root+'/0';
+             if(one)return root+'/'+page;
+             const pair=spreadAt(page,count,split);
+             if(pair.length===1)return page===1?root:root+'/spread/'+page;
+          @@ -50,11 +53,11 @@
+             return {mode:index<4?'studio':index===6?'orbit':'spine',angle:index===6?'reverse':'spread',
+              top:false,page:1,one:false,look:index,focus,individual:false}
+            }
+          - const page=bounded(value.split(/[-–]/)[0],count,1);
+          + const page=['read','studio','orbit'].includes(mode)&&/^0(?:[-–]1)?$/.test(value)?0:bounded(value.split(/[-–]/)[0],count,1);
+            const pair=name==='spread'||segment==='spread'||/^[0-9]+[-–][0-9]+$/.test(value)||opts.get('view')==='spread';
+          - const one=mode==='read'?!pair&&(!!value||name==='page'||narrow):narrow;
+          + const one=page===0?false:mode==='read'?!pair&&(!!value||name==='page'||narrow):narrow;
+            const look=bounded(opts.get('light'),8,defaultLook+1)-1;
+            const focus=['case','seam','macro','top','head','back'].includes(segment)?segment:'case';
+            const angle=mode==='orbit'&&flightViews.includes(opts.get('view'))?opts.get('view'):'spread';
+          - return {mode,angle,top:mode==='studio'&&opts.get('view')==='top',page:mode==='spine'?bounded(opts.get('page')||'',count,1):page,one,look,focus,individual:opts.get('view')==='pages'};
+          + return {mode,angle,top:mode==='studio'&&opts.get('view')==='top',page:mode==='spine'?opts.get('page')==='0'?0:bounded(opts.get('page')||'',count,1):page,one,look,focus,individual:opts.get('view')==='pages'};
+           }
+          diff --git a/studio/reader-src/space.js b/studio/reader-src/space.js
+          --- a/studio/reader-src/space.js
+          +++ b/studio/reader-src/space.js
+          @@ -88,6 +88,14 @@
+           const physical=()=>mode==='studio'||mode==='orbit'||mode==='spine',single=()=>mode==='read'&&one;
+           const first=p=>leftSlot(split,p),folio=slot=>folioAt(split,slot),valid=p=>p>=1&&p<=total;
+           const ids=p=>!valid(p)?[]:single()?[p]:[folio(first(p)),folio(first(p)+1)];
+          +// Keep the cover out of the PDF folio count. For explicitly imported
+          +// spreads, the optional opening previews page 1 without shifting their pairs.
+          +let coverPreview=false;
+          +const nativeOpening=()=>firstPage===1&&folio(first(1))===0;
+          +const frontOpening=()=>firstPage===1&&!single()&&mode!=='spine'&&!caseInAir()&&
+          + (coverPreview&&page===1||nativeOpening()&&first(page)===first(1));
+          +const beforeOpening=()=>firstPage===1&&!frontOpening()&&first(page)===first(1);
+          +const shownIds=()=>frontOpening()?[1]:ids(page).filter(valid);
+           const views={back:{yaw:Math.PI,tilt:Math.PI-.21,seam:0,top:1,zoom:.96},head:{head:1,yaw:-2.68,tilt:1.13,seam:1,top:0,zoom:1.55},case:{yaw:-1.115,tilt:1.022,seam:0,top:0},seam:{yaw:-1.016,tilt:1.286,seam:1,top:0},macro:{yaw:-1.09,tilt:1.27,seam:1,top:0,zoom:3.72},top:{yaw:-.016,tilt:.018,seam:0,top:1}};
+           let topDown=false,rotateMode=false;
+           let angleKey='spread',spinStart=null;
+          @@ -933,7 +941,7 @@
+            dirty=true
+           }
+           const next=dir=>{
+          - const p=single()?page+dir:adjacent(split,page,dir);
+          + const p=coverPreview&&page===1&&!single()&&firstPage===1&&dir>0?1:single()?page+dir:adjacent(split,page,dir);
+            return p>=firstPage?p:0
+           };
+           const val=id=>Number($(id).value),amount=id=>val(id)/100;
+          @@ -1061,40 +1069,50 @@
+            if(t?.held&&t.progress===0)t=null;
+            if(t||film||endpaper&&first(page)!==first(endpaper))endpaper=0;
+            const a=first(page);
+          + const virtual=!t&&coverPreview&&page===1&&!film;
+            const l=t?t.left:a,r=t?t.right:a+1;
+          + const frontCover=firstPage===1&&(virtual||nativeOpening()&&l===first(1));
+            const ink=slot=>map(folio(slot));
+          - const fl=foldOf(folio(l)),fr=foldOf(folio(r));
+          + const fl=foldOf(virtual?0:folio(l)),fr=foldOf(virtual?1:folio(r));
+            // At the binding the turning corner has straightened. The new face
+            // should recover its own crease, never the previous side's dog-ear.
+            const ft=foldOf(folio(t&&(t.pos<.5?t.front:t.back)));
+            const leftFree=t?ease((1-t.pos)/.28):1,rightFree=t?ease(t.pos/.28):1;
+            const fraction=p=>clamp((first(p)-(split===true?1:0))/(split?.slots?.length||2*Math.ceil(total/2)),0,1);
+            const d=edition.settings.design;
+          - const leftLeaf=leafMap.get(folio(l)),rightLeaf=leafMap.get(folio(r));
+          + const leftLeaf=virtual?null:leafMap.get(folio(l)),rightLeaf=leafMap.get(virtual?1:folio(r));
+            const turnLeaf=t&&(leafMap.get(folio(t.front))||leafMap.get(folio(t.back)));
+            const mark=d.ribbon?first(d.ribbon):-10,ribbonHere=mark===a,arrives=t&&mark===first(t.target);
+            const reveal=t?(ribbonHere?1-ease(t.progress/.5):arrives?ease((t.progress-.5)/.5):0):+ribbonHere;
+            const batch=[];
+            if(t&&t.back-t.front>1)for(let k=t.front+2;k<t.back&&batch.length<3;k+=2)batch.push({front:ink(k),back:ink(k+1),spec:leafMap.get(folio(k))||leafMap.get(folio(k+1))});
+            space.update({batch,leftLeaf,rightLeaf,turnLeaf,turning:!!t,page,
+          -  firstSpread:!t&&first(page)===first(1)&&(!folio(l)||endpaper===1),
+          -  lastSpread:!t&&first(page)===first(total)&&(!folio(r)||endpaper===total),ribbonHere,ribbonExposure:reveal,
+          +  frontCover,firstSpread:frontCover||!t&&first(page)===first(1)&&(!folio(l)||endpaper===1),
+          +  lastSpread:!virtual&&!t&&first(page)===first(total)&&(!folio(r)||endpaper===total),ribbonHere,ribbonExposure:reveal,
+             ribbonSide:(ribbonHere||arrives)?(folio(mark)===d.ribbon?-1:1):mark<a?-1:1,
+             cover:map(1)?.userData.cover||map(1),binding:mode==='spine'||caseInAir(),
+          -  left:ink(l),right:ink(r),front:ink(t?.front),back:ink(batch.length?t.front+1:t?.back),leftUnder:ink(l-2),rightUnder:ink(r+2),leftBack:ink(l-1),rightBack:ink(r+1),
+          +  left:virtual?null:ink(l),right:virtual?map(1):ink(r),front:ink(t?.front),back:ink(batch.length?t.front+1:t?.back),leftUnder:ink(l-2),rightUnder:ink(r+2),leftBack:ink(l-1),rightBack:ink(r+1),
+             direction:t?.dir,turn:t?t.pos:null,turnFold:ft.amount,turnUpper:ft.upper,
+             foldL:fl.amount*leftFree,foldR:fr.amount*rightFree,upperL:fl.upper,upperR:fr.upper,
+             grip:t?.grip,translucency:amount('translucency'),open:amount('open'),curve:amount('curve'),flexLeaf:amount('flexLeaf'),
+             // With an open spine the print plane never moves. Transfer a single
+             // sheet to the other stack at the hinge, avoiding a full rebuild per pixel.
+          -  fraction:t?lerp(fraction(page),fraction(t.target),edition.demo&&t.back-t.front===1?Math.round(t.progress):t.progress):fraction(page)
+          +  fraction:virtual?0:t?lerp(fraction(page),fraction(t.target),edition.demo&&t.back-t.front===1?Math.round(t.progress):t.progress):fraction(page)
+            });
+            dirty=true
+           }
+           function renderFlat(){
+            const wrap=$('flat').firstElementChild;wrap.replaceChildren();
+          - const visible=ids(page).filter(valid),solo=visible.length===1;
+          + const opening=frontOpening(),visible=shownIds(),solo=!opening&&visible.length===1;
+            $('flat').classList.toggle('one',solo);
+          + if(opening){
+          +  const inner=document.createElement('span');
+          +  inner.setAttribute('role','img');inner.setAttribute('aria-label','Внутренняя сторона обложки, страница 0');
+          +  inner.style.background='#e9e3d0';
+          +  const art=edition.settings.design.media.frontEnd,src=art&&edition.artwork?.(art);
+          +  if(src){inner.style.backgroundImage='url('+JSON.stringify(src)+')';inner.style.backgroundSize='100% 100%'}
+          +  wrap.appendChild(inner)
+          + }
+            for(const p of visible){
+             const img=store.get(p)?.image;
+             if(!img){wrap.appendChild(document.createElement('span'));continue}
+          @@ -1114,14 +1132,14 @@
+              bindingTravel:mode==='orbit'&&!film?dolly?.binding:null,view,show:performanceFrame});authorGuides?.update();return
+            }
+            if(mode==='read'){
+          -  const w=$('flat').firstElementChild,ratio=pageRatio*(ids(page).filter(valid).length===1?1:2);
+          +  const w=$('flat').firstElementChild,ratio=pageRatio*(!frontOpening()&&ids(page).filter(valid).length===1?1:2);
+             const clean=document.body.classList.contains('clean');
+             const h=Math.max(120,Math.min(innerHeight-(clean?18:innerWidth<=860&&innerHeight>590?253:innerHeight<590?132:177),(innerWidth-22)/ratio));
+             w.style.width=h*ratio+'px';w.style.height=h+'px';
+             w.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';
+            }
+           }
+          -function cornerPage(){return folio(first(page)+(activeCorner[0]==='R'?1:0))}
+          +function cornerPage(){return frontOpening()?(activeCorner[0]==='R'?1:0):folio(first(page)+(activeCorner[0]==='R'?1:0))}
+           function reflectCorner(){
+            const p=cornerPage(),f=foldOf(p);range('fold',f.upper===(activeCorner[1]==='T')?Math.round(f.amount*100):0);
+            $('fold').disabled=!valid(p);select('[data-corner]','corner',activeCorner)
+          @@ -1158,11 +1176,11 @@
+           for(const id of ['panelLeft','panelRight'])on(id,()=>space.extras.wing(leafMap.get(+$(id).dataset.page)?.page));
+           function controls(){
+            detailButtons();
+          - const ns=ids(page).filter(valid);
+          + const ns=frontOpening()?[0,1]:ids(page).filter(valid);
+            $('number').innerHTML=ns.join(' – ')+'<small>/ '+total+'</small>';
+          - $('prev').disabled=!valid(next(-1));$('next').disabled=!valid(next(1));
+          + $('prev').disabled=frontOpening()||!beforeOpening()&&!valid(next(-1));$('next').disabled=!valid(next(1));
+            $('play').disabled=$('prev').disabled&&$('next').disabled;
+          - $('scrub').min=$('goto').min=firstPage;$('scrub').max=$('goto').max=total;range('scrub',page);
+          + $('scrub').min=firstPage===1?0:firstPage;$('goto').min=firstPage;$('scrub').max=$('goto').max=total;range('scrub',frontOpening()?0:page);
+            $('layout').hidden=mode!=='read';$('physical').hidden=!physical();
+            $('zoom').textContent=Math.round(100*zoom)+'%';
+            select('[data-view]','view',one?'one':'pair');
+          @@ -1202,7 +1220,7 @@
+            }
+            recordRoute()
+           }
+          -function openFromCover(){setMode('studio',false,focusKey==='top')}
+          +function openFromCover(){setMode('studio',false,focusKey==='top');if(edition.settings.start===0&&firstPage===1)go(0,false)}
+           // A quick swipe while the overhead button is animating must use the
+           // selected camera for both picking and rendering, never an in-between pose.
+           function settleCamera(){
+          @@ -1250,14 +1268,20 @@
+           const turnReady=p=>ids(p).every(n=>!valid(n)||!!store.get(n)?.map);
+           function pullSheet(d){
+            d.pending=false;
+          - if(busy||!valid(d.target)||!turnReady(d.target)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+          + if(coverPreview||busy||!valid(d.target)||!turnReady(d.target)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+            if(!playing){
+             playing=makeTurn(d.target,true);playing.grip=d.hit.v
+            }
+            if(playing.held)positionTurn(playing,pullProgress(d.distance,d.span))
+           }
+           async function go(p,animate=true,fast=false){
+          - if(!valid(p)||playing||busy||inShow())return;
+          + const opening=p===0&&firstPage===1;
+          + if((!opening&&!valid(p))||playing||busy||inShow())return;
+          + if(opening&&mode==='spine')return navigate({mode:'studio',page:0,one:false,look});
+          + if(opening){p=1;one=false}
+          + const virtual=opening&&!nativeOpening();
+          + if(virtual||coverPreview)animate=false;
+          + coverPreview=virtual;
+            p=Math.max(firstPage,p);
+            if(caseInAir())flightPose('spread');
+            const old=first(page),to=first(p),token=++request;
+          @@ -1286,6 +1310,9 @@
+            if(mode==='spine'){openFromCover();return}
+            if(caseInAir()){flightPose('spread',true);recordRoute();return}
+            if(manual)auto(false);
+          + if(d<0&&beforeOpening()){go(0,false);return}
+          + if(d<0&&frontOpening())return;
+          + if(coverPreview&&page===1&&d>0){go(1,false);return}
+            if(valid(next(d))){
+              let dest=next(d);
+              if(physical())for(let i=1;i<edition.settings.design.fanCount;i++){
+          @@ -1490,7 +1517,7 @@
+           });
+           all('[data-light]').forEach(b=>b.onclick=()=>{lightMenu(false);shade(+b.dataset.light,mode!=='spine'&&mode!=='orbit');recordRoute()});
+           all('[data-corner]').forEach(b=>{b.title=({LT:'Слева сверху',LB:'Слева снизу',RT:'Справа сверху',RB:'Справа снизу'})[b.dataset.corner];b.onclick=()=>{activeCorner=b.dataset.corner;reflectCorner()}});
+          -all('[data-view]').forEach(b=>b.onclick=()=>{one=b.dataset.view==='one';resetCamera();present()});
+          +all('[data-view]').forEach(b=>b.onclick=()=>{one=b.dataset.view==='one';if(one)coverPreview=false;resetCamera();present()});
+           for(const id of ['open','curve','flexLeaf','translucency','exposure','fold','interval']){
+            range(id);$(id).oninput=()=>{
+             range(id);
+          @@ -1514,11 +1541,11 @@
+           let routing=false,routeRun=0,initialised=false,prePlan=null,planOwnsEntry=false;
+           function state(){
+            if(plan.active())return {mode:'plan',page:plan.page,individual:plan.individual};
+          - return {mode,page:currentPage(),look,one,angle:film?'show':requestedForm||(desk.active?desk.lit?'glass':desk.layout:show.goal==='out'?show.target:angleKey),focus:focusKey,top:topDown};
+          + return {mode,page:frontOpening()&&currentPage()===page?0:currentPage(),look,one,angle:film?'show':requestedForm||(desk.active?desk.lit?'glass':desk.layout:show.goal==='out'?show.target:angleKey),focus:focusKey,top:topDown};
+           }
+           function urlFor(s){return hashFor(s,total,split,initialView(edition.settings).look)}
+           function navLinks(){
+          - const page=currentPage();
+          + const page=frontOpening()?0:currentPage();
+            for(const a of all('#modes a')){
+             const k=a.dataset.mode;
+             const nextState=k==='plan'?{mode:k,page}:{mode:k,page,top:topDown||mode==='spine'&&focusKey==='top',look,one,focus:focusKey};
+          @@ -1529,7 +1556,7 @@
+           }
+           function reflectLocation(){
+            const s=state(),spread=spreadAt(s.page,total,split);
+          - const number=['plan','spine'].includes(s.mode)?'':' · '+(single()?s.page:spread.join('–'));
+          + const number=['plan','spine'].includes(s.mode)?'':' · '+(s.page===0?'0–1':single()?s.page:spread.join('–'));
+            document.title=edition.title+' · '+names[s.mode]+number;
+            if(edition.preview&&window.parent!==window){
+             const pages=s.mode==='spine'||caseInAir()?[1]:single()?[s.page]:spread;
+          @@ -1594,10 +1621,11 @@
+            await enginePromise;
+           }
+           async function navigate(s,replace=false,fromURL=false){
+          - const skippedCover=firstPage>1&&(s.page||1)<firstPage;
+          + const skippedCover=firstPage>1&&(s.page??1)<firstPage;
+            if(skippedCover)s={...s,page:firstPage};
+            resetShow();
+            const task=++routeRun;
+          + const opening=s.page===0&&firstPage===1&&['read','studio','orbit','spine'].includes(s.mode);
+            const needed=s.mode==='plan'?0:(s.page||1);
+            routing=true;auto(false);request++;cacheTask++;busy=false;
+            playing=null;dolly=null;drag=null;pointers.clear();pinch=null;
+          @@ -1625,7 +1653,7 @@
+             // Keep the selected thumbnails visible until the new print, binding
+             // and light are ready. Never flash the previous spread on slow links.
+             hidePlan();prePlan=null;
+          -  page=needed;if(s.one!==undefined)one=s.one;
+          +  page=needed;coverPreview=opening&&!nativeOpening();if(opening)one=false;else if(s.one!==undefined)one=s.one;
+             if(s.focus)focusKey=s.focus;
+             if(s.mode==='orbit')angleKey=formations.includes(s.angle)||specialView(s.angle)?'spread':s.angle||'spread';
+             look=s.look??look;
+          @@ -1919,7 +1947,7 @@
+            const swipe=Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.3;
+            if(d.type==='flip'){
+             const speed=performance.now()-d.sample<100?d.speed:0;
+          -  const finish=!abort&&!paused&&valid(d.target)&&commitPull(d.distance,d.span,speed);
+          +  const finish=!abort&&!paused&&(valid(d.target)||d.dir<0&&beforeOpening())&&commitPull(d.distance,d.span,speed);
+             if(!abort&&d.pending&&!paused)pullSheet(d);
+             if(playing?.held){
+              const a=playing;
+          @@ -2024,7 +2052,7 @@
+            if(mode==='spine'&&(k===' '||k==='enter')){openFromCover();return}
+            if(k==='arrowright'||k==='pagedown')turn(1);
+            else if(k==='arrowleft'||k==='pageup')turn(-1);
+          - else if(k==='home'){if(desk.active)browseTo(1);else go(1,false)}
+          + else if(k==='home'){if(desk.active)browseTo(1);else go(firstPage===1?0:firstPage,false)}
+            else if(k==='end'){if(desk.active)browseTo(desk.count);else go(total,false)}
+            else if(k===' ')$(inField()?'motion':'play').click();
+            else if(k==='0'){topDown=false;resetCamera();if(mode==='studio')recordRoute(true)}
+          diff --git a/studio/scripts/check-book-extent.mjs b/studio/scripts/check-book-extent.mjs
+          --- a/studio/scripts/check-book-extent.mjs
+          +++ b/studio/scripts/check-book-extent.mjs
+          @@ -31,7 +31,19 @@
+             book.sampleBlock(pile);
+             assert.ok(Number.isFinite(pile.x+pile.y));
+            }
+          - book.update({fraction:.5,open:0,curve:0,turn:null});book.sampleBlock(pile);
+          + book.update({fraction:0,open:0,curve:0,turn:null,frontCover:true});
+          + const left=book.group.getObjectByName('Левая страница');
+          + const leftBack=book.group.getObjectByName('Левая страница · оборот');
+          + const right=book.group.getObjectByName('Правая страница');
+          + assert.equal(left.visible,false);
+          + assert.equal(leftBack.visible,false);
+          + assert.equal(right.visible,true);
+          + assert.equal(edges[0].geometry.drawRange.count,0);
+          + assert.ok(book.group.children.some(o=>o.name==='Форзац'&&o.userData.board<0&&o.visible));
+          + book.update({fraction:.5,open:0,curve:0,turn:null});
+          + assert.equal(left.visible,true);
+          + assert.equal(leftBack.visible,true);
+          + book.sampleBlock(pile);
+            const height=pile.x+pile.y;
+            assert.ok(height>previous, pages+' pages did not increase open geometry');
+            previous=height;
+          diff --git a/studio/scripts/portable.jsx b/studio/scripts/portable.jsx
+          --- a/studio/scripts/portable.jsx
+          +++ b/studio/scripts/portable.jsx
+          @@ -65,7 +65,7 @@
+            if(found?.settings){
+             // Geometry must come from the file just imported, never stale auto-split metadata.
+             const {pages,split,trim}=data.book;
+          -  const settings={...found.settings,start:Math.min(pages,Math.max(1,Number(found.settings.start)||1)),design:design(found.settings.design,pages)};
+          +  const settings={...found.settings,start:Math.min(pages,Math.max(0,Number(found.settings.start??1)||0)),design:design(found.settings.design,pages)};
+             data.book={...found,pages,split,trim,settings};
+            }
+            // A recovery draft may reference media even before the first full save.
+          SDVIG_PATCH
+          git apply --check /tmp/studio-coverfix.patch
+          git apply /tmp/studio-coverfix.patch
+      - name: Install build dependencies
+        run: |
+          npm ci --prefix reader --no-audit --no-fund || npm install --prefix reader --no-audit --no-fund
+          npm ci --prefix studio --no-audit --no-fund
+      - name: Build and verify reader
+        run: |
+          npm run build --prefix reader
+          npm test --prefix reader
+      - name: Rebuild the studio and verify its physical geometry
+        working-directory: studio
+        run: |
+          npm run build:reader
+          npm run build:offline
+          npm run build:pages
+          node --test reader-src/*.test.mjs lib/*.test.mjs scripts/*.test.mjs
+          node scripts/check-operations.mjs
+          node -e "require('esbuild').buildSync({entryPoints:['scripts/check-book-extent.mjs'],bundle:true,platform:'node',format:'esm',target:'node22',nodePaths:['../reader/node_modules'],outfile:'/tmp/sdvig-extent-test.mjs'})"
+          node /tmp/sdvig-extent-test.mjs
+      - name: Commit verified updates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reader studio/components studio/lib studio/reader-src studio/scripts studio/public/reader index.html assets offline.html
+          git commit -m "Add opening spread at page zero without changing PDF page count"
+          git push
