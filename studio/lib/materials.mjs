@@ -1,3 +1,4 @@
+import {physicalLeaves,blockRatio} from './book-extent.mjs';
 // One-based printed folios, never PDF indices or spread numbers.
 export const bindings={
  open:['Открытый корешок','Сшитые тетради и жёсткие крышки'],
@@ -70,13 +71,17 @@ export function ranges(pages){
 
 // Ratios relative to the sewn reference model. These are viewing parameters,
 // not a thickness quote for a print run.
-export function structure(type,pages){
+export function structure(type,pages,leaves=physicalLeaves(pages)){
  const soft=['staples','singer','knot'].includes(type);
- const thick=Math.min(1,Math.max(0,pages/160));
+ const bulk=blockRatio(leaves);
  const flat=['otabind','swiss','coptic','wire','coil'].includes(type);
  const pinned=['japanese','screws'].includes(type);
- const depth=soft?.16+.16*thick:({glue:.45+.4*thick,flap:.68,case5:1.28,case8:1.13,case9:.92,otabind:1.06,coil:.91,wire:1.08})[type]||1;
- return {depth,pile:soft?.28:flat?.78:type==='glue'?.87:1,
+ const reference=soft?.286:({glue:.768,flap:.68,case5:1.28,case8:1.13,case9:.92,otabind:1.06,coil:.91,wire:1.08})[type]||1;
+ // Cover allowance stays fixed; the paper component grows with the actual
+ // number of leaves. Even very thin booklets no longer use a 127-page block.
+ const cover=reference*(soft?.10:['open','case5','case8','case9','screws'].includes(type)?.30:.15);
+ const depth=cover+(reference-cover)*bulk;
+ return {leaves,cover,depth,pile:(soft?.28:flat?.78:type==='glue'?.87:1)*bulk,
   ridge:flat?.19:soft?.35:pinned?1.67:type==='glue'?1.66:1,
   open:pinned?.31:type==='glue'?.165:flat?0:soft?.08:type==='case5'?.09:.03,
   flexibility:flat?1.07:pinned?.67:soft?1.18:1,soft,pinned,flat}

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {cornerScale} from './rounding.js';
+import {referenceLeaves,blockRatio,stacks,closedSlices} from '../lib/book-extent.mjs';
 import {openBinding,refinePages} from './finish.mjs';
 import {ease} from './performance.mjs';
 import {blockWidth,defaults,looseHeight,looseThickness,thickness as caliper,trimRows} from './stock.mjs';
@@ -178,13 +179,13 @@ function assemble(model,id,parent){
   }
   return {boards,title}
 }
-export function makeBinding(model){
+export function makeBinding(model,leaves=referenceLeaves){
   const group=new T.Group();group.name='Открытый корешок';
-  const {title}=assemble(model,'closed',group);
+  const {title}=assemble({...model,closed:closedSlices(model.closed,leaves)},'closed',group);
   return {group,cover:map=>map&&bindMap(title,map),hit:ray=>ray.intersectObject(title,false)[0]}
 }
 
-export function makeBook(model,compact=false) {
+export function makeBook(model,compact=false,leaves=referenceLeaves) {
   const group = new T.Group(); group.name='Сдвиг · Блок';
   const {N,M,left:L,right:R,split,rx,ry}=refinePages(model,compact), K=(M+1)*(N+1);
   const {boards,title}=assemble(model,'bindings',group);
@@ -273,7 +274,7 @@ export function makeBook(model,compact=false) {
   const blockRow=blockPath.length;
   // Three rings per leaf form a recessed seam, a bright lip and the cut face.
   // The cross section is viewable even from table height, without a normal map.
-  const layers=63*3;
+  const layers=leaves*3;
   const stripe=noiseTexture(256,512,(x,y,r)=>{
     const n=y>>3;
     return [187,215,237,245,249,241,231,199][y%8]+8*(r()-.5)+5*sin(n*2.455)+2*cos(.5*x+n);
@@ -282,7 +283,7 @@ export function makeBook(model,compact=false) {
     const p=new Float32Array(3*blockRow*(layers+1)),uv=new Float32Array(2*blockRow*(layers+1)),ids=[];
     const rgb=new Float32Array(p.length);
     for(let j=0;j<=layers;j++)for(let i=0;i<blockRow;i++){
-      const k=j*blockRow+i;uv[2*k]=i/(blockRow-1)*7;uv[2*k+1]=j/(3*64);
+      const k=j*blockRow+i;uv[2*k]=i/(blockRow-1)*7;uv[2*k+1]=j/(3*(leaves+1));
       const leaf=Math.floor(j/3);
       const a=[.64,1,.94][j%3]*(.977+.023*cos(1.32*leaf))*(leaf%8===0&&j%3===0?.81:1);
       rgb[3*k]=a;rgb[3*k+1]=a*.996;rgb[3*k+2]=a*.984;
@@ -362,7 +363,8 @@ export function makeBook(model,compact=false) {
   function floatSheet({g,s,lift,slip}){
     const z=s>0?zR:zL,air=s>0?airR:airL;
     const stack=s<0?f:1-f;
-    slip.visible=stack>.024&&bend>0;
+    const count=stacks(leaves,f);
+    slip.visible=(s<0?count.left:count.right)>1&&bend>0;
     if(!slip.visible)return;
     const p=g.attributes.position.array;
     for(let k=0;k<K;k++){
@@ -384,11 +386,11 @@ export function makeBook(model,compact=false) {
     const amount=min(1,(s>0?1-f:f)*18)*min(1,bend*3.9)*(1+.34*bend);
     return curl*amount
   }
-  let profile={pile:1,ridge:1,flexibility:1,open:0},styleChanged=false;
+  let profile={pile:blockRatio(leaves),ridge:1,flexibility:1,open:0},styleChanged=false;
   // Open sewn signatures: the two printed faces meet at a shared plane.
   // Let the boards follow the piles below it, never bend the artwork down
   // to a fixed common board height. Keep a thin sheet at either end.
-  const plane=()=>base+Math.max(.074,pulp*profile.pile)+.004;
+  const plane=()=>base+Math.max(.004,pulp*profile.pile)+.004;
   function boardRise(side){
     if(!profile.layFlat)return 0;
     const pages=side<0?f:1-f;
@@ -433,22 +435,28 @@ export function makeBook(model,compact=false) {
       for(let k=i;k<K;k+=last) {
         // A slight cross-grain wave is pinned to the binding, never to the camera.
         const y=R.p[k*3+1],phase=PI*f*10,relief=(.65*bend+.23*Math.abs(f-split))*u*u;
-        const wave=relief*(.012*sin(3.2*y+2*u+phase)+.003*cos(6*y-u*3));
+        const wave=relief*Math.min(1,blockRatio(leaves))*(.012*sin(3.2*y+2*u+phase)+.003*cos(6*y-u*3));
         airR[k]=edgeRise(u,y,1);airL[k]=edgeRise(u,y,-1);
-        const baked=R.p[k*3+2]-base;
-        const fold=(baked-pulp*(1-split))*(profile.ridge-1)*(1-exp(-30*u))*exp(-6*u);
-        const block=(baked+fold)*profile.pile;
-        zR[k]=base+max(.003,(block-d+rise+wave+airR[k])*hinge);
-        zL[k]=base+max(.003,(block+d+rise-.86*wave+airL[k])*hinge);
+        // The baked left and right stacks have different reference heights.
+        // Transfer paper between them; never reuse the thin right stack for both.
+        const bakedR=R.p[k*3+2]-base,bakedL=L.p[k*3+2]-base;
+        const ridge=(profile.ridge-1)*(1-exp(-30*u))*exp(-6*u);
+        const r=(bakedR+(bakedR-pulp*(1-split))*ridge)*profile.pile;
+        const l=(bakedL+(bakedL-pulp*split)*ridge)*profile.pile;
+        const minimum=Math.min(.003,caliper*(profile.caliper||1)*.5);
+        zR[k]=base+max(minimum,(r-d+rise+wave+airR[k])*hinge);
+        zL[k]=base+max(minimum,(l+d+rise-.86*wave+airL[k])*hinge);
       }
     }
     trim(xR,zR,C,S);trim(xL,zL,C,S)
   }
   function edgeShape({g,s}) {
     const p=g.attributes.position.array,z=s<0?zL:zR,air=s<0?airL:airR;
-    const stack=s<0?f:1-f, count=3*max(1,Math.round(stack*63));
+    const stack=s<0?f:1-f,piles=stacks(leaves,f);
+    const count=3*(s<0?piles.left:piles.right);
     const floor=base+boardRise(s);
     g.setDrawRange(0,6*(blockRow-1)*count);
+    if(!count)return;
     for(let j=0;j<=count;j++){
       const leaf=Math.floor(j/3),step=j%3;
       const linear=(leaf+[0,.19,.82][step])/(count/3);
@@ -740,7 +748,7 @@ export function makeBook(model,compact=false) {
       const width=edge?blockRow:N+1;
       const original=positions.slice(0,rows*width*3);
       const target=new Float32Array(original.length);
-      const pile=.005+.095*(s<0?f:1-f);
+      const pile=.005+.095*(profile.pile/(profile.depth||1))*(s<0?f:1-f);
       for(let k=0;k<rows*width;k++){
         const i=k*3,j=edge?blockPath[k%blockRow]*3:i;
         const level=edge?Math.floor(k/width)/(rows-1):1;
@@ -752,7 +760,7 @@ export function makeBook(model,compact=false) {
       }
       surfaces.push({g,s,original,target,width,rows,page})
     };
-    for(const {g,s} of edges)add(g,s,0,true);
+    for(const {g,s} of edges)if(g.drawRange.count>0)add(g,s,0,true);
     for(const {g,s,slip,lift} of slips)if(slip.visible)add(g,s,.0027-.001*lift);
     for(const p of [left,right,underL,underR])if(p.face.visible)add(p.geo,p.s,p.verso?0:.0035,false,p);
   }

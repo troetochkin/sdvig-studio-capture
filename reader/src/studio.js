@@ -1,3 +1,4 @@
+import {physicalLeaves,blockRatio} from './book-extent.mjs';
 import * as T from 'three';
 import {areaShadow,leafShadow,stitchOcclusion,studioLight,tableLight,paperLight,inkRoughness,edgeLight} from './light.js';
 import {makeBook,makeBinding} from './book.js';
@@ -14,7 +15,8 @@ export const looks=[
  {name:'Киноварь',base:0xd32e19,key:0xffdfce,loc:[-3.46,1.18,2.55],power:2.18,sky:0xffe3d9,fill:1.05,edge:0xff411c,rim:1.34,bg:0x440e05,yaw:-.18,tilt:.46}
 ];
 
-export function studio(el,model,invalidate=()=>{}){
+export function studio(el,model,invalidate=()=>{},pages=127,split=false){
+ let leaves=physicalLeaves(pages,split),depth=.30+.70*blockRatio(leaves);
  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false});
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
  renderer.outputColorSpace=T.SRGBColorSpace;
@@ -35,7 +37,7 @@ export function studio(el,model,invalidate=()=>{}){
    }`
  }));
  plate.position.z=-.42;plate.visible=false;plate.renderOrder=-2;scene.add(plate);
- const book=makeBook(model,innerWidth<700);
+ const book=makeBook(model,innerWidth<700,leaves);
  scene.add(book.group);
  const hemi=new T.HemisphereLight(0xffffff,0xb0a294,1);
  hemi.position.set(0,0,10);
@@ -74,7 +76,8 @@ export function studio(el,model,invalidate=()=>{}){
  grain.wrapS=grain.wrapT=T.MirroredRepeatWrapping;grain.repeat.set(54,54);grain.anisotropy=4;
  const floor=new T.Mesh(new T.PlaneGeometry(110,110),new T.MeshStandardMaterial({roughness:.92,map:grain,bumpMap:grain,bumpScale:.0035}));
  floor.position.z=-.003;floor.receiveShadow=true;scene.add(floor);
- const cut=makeBinding(model);
+ const cut=makeBinding(model,leaves);
+ cut.group.scale.z=depth;
  const fuzz=cut.group.getObjectByName('Волокна нити');
  cut.group.visible=false;scene.add(cut.group);
  // One pair of Cycles light maps per set, projected in scene coordinates.
@@ -267,6 +270,11 @@ export function studio(el,model,invalidate=()=>{}){
  const seams=[];
  for(const root of [book.group,cut.group])root.traverse(o=>{if(['Нить','Волокна нити','Проколы'].includes(o.name))seams.push(o)});
  const api={
+  pageCount(p,sp){
+   leaves=physicalLeaves(p,sp);depth=.30+.70*blockRatio(leaves);
+   book.setLeaves(leaves);cut.setLeaves(leaves);cut.group.scale.z=depth;
+   renderer.shadowMap.needsUpdate=true;invalidate()
+  },
   sewing(on){
    stitches.value=+on;for(const o of seams)o.visible=on;
    renderer.shadowMap.needsUpdate=true;invalidate()
@@ -362,6 +370,7 @@ export function studio(el,model,invalidate=()=>{}){
    if(book.group.visible!==drawBlock||lastShut!==shut||bodyScale!==book.group.scale.x)renderer.shadowMap.needsUpdate=true;
    book.shut(shut);lastShut=shut;
    book.group.scale.setScalar(bodyScale);
+   book.group.scale.z*=1+(depth-1)*ease((shut-.67)/.33);
    book.group.position.z=-5*(1-bodyScale);
    bounce.intensity=orbit?2.38:0;
    scene.background.set(orbit?0x000000:backdrop.value);

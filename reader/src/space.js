@@ -1148,7 +1148,7 @@ async function engine(){
  if(space||unavailable)return;
  if(!enginePromise)enginePromise=(async()=>{
   try{
-   space=studio($('stage'),await geometry(),()=>{dirty=true});space.sewing(sewn);
+   space=studio($('stage'),await geometry(),()=>{dirty=true},total,split);space.sewing(sewn);
    for(const [n,r] of store)if(r.image&&!r.map)texture(r,n);
    $('stage').firstElementChild.addEventListener('webglcontextlost',e=>{e.preventDefault();unavailable=true;fallback()});
   }catch(error){console.warn(error);unavailable=true}
@@ -1241,9 +1241,9 @@ async function importFile(f){
   if(!detected||n!==openRequest){await doc.close();return}
   $('notice').hidden=true;
   if(tempDoc)tempDoc.close().catch(()=>{});
-  tempLayout=detected;format=detected.format;
-  $('asSheets').hidden=format!=='rows';$('pdfmode').classList.toggle('mixedRows',format==='rows');
-  $('sheetHint').hidden=format!=='rows';$('titleHint').hidden=format==='rows';
+  tempLayout=detected;format='single';
+  $('asSheets').hidden=detected.format!=='rows';$('pdfmode').classList.toggle('mixedRows',detected.format==='rows');
+  $('sheetHint').hidden=detected.format!=='rows';$('titleHint').hidden=false;
   select('[data-format]','format',format);customName=f.name;
   $('filedesc').textContent=f.name+' · '+doc.count+' л. PDF';
   tempDoc=doc;panel('import',true)
@@ -1259,13 +1259,13 @@ async function replaceSource(doc,sp){
   for(const p of new Set([1,folio(first(page)),folio(first(page)+1)]))await loadPage(p);
   if(rev!==revision)return;
   prior.store.forEach(v=>v.map?.dispose());prior.source?.close().catch(()=>{});
-  dogears.clear();busy=false;setSewing(!doc&&demoSewn);
+  dogears.clear();busy=false;space?.pageCount(total,split);setSewing(!doc&&demoSewn);
   if(mode==='shot'||!space&&physical())mode=space?'studio':'read';
   setMode(mode);
   notify((doc?customName:'Генеративный дизайн')+' · '+total+' стр.')
  }catch(e){
   console.error(e);if(rev!==revision)return;
-  revision++;source=prior.source;setSewing(prior.sewn);split=prior.split;total=prior.total;page=prior.page;
+  revision++;source=prior.source;setSewing(prior.sewn);split=prior.split;total=prior.total;page=prior.page;space?.pageCount(total,split);
   doc?.close().catch(()=>{});store.forEach(v=>v.map?.dispose());store.clear();
   prior.store.forEach((v,k)=>{if(v.image)store.set(k,v)});busy=false;present();
   notify('Не удалось показать новый документ. Предыдущая книга сохранена.')

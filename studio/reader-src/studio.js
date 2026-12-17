@@ -10,6 +10,7 @@ import {areaShadow,leafShadow,stitchOcclusion,studioLight,tableLight,paperLight,
 import {bookProfile,papers} from '../lib/design.mjs';
 import {fittings3D} from './ornaments.js';
 import {usesThread,structure} from '../lib/materials.mjs';
+import {physicalLeaves} from '../lib/book-extent.mjs';
 import {bindery} from './bindings.js';
 import {makeBook,makeBinding} from './book.js';
 import {defaults} from './stock.mjs';
@@ -25,7 +26,7 @@ export const looks=[
  {name:'Киноварь',base:0xd32e19,key:0xffdfce,loc:[-3.46,1.18,2.55],power:2.18,sky:0xffe3d9,fill:1.05,edge:0xff411c,rim:1.34,bg:0x440e05,yaw:-.18,tilt:.46}
 ];
 
-export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,problem){
+export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,problem,leaves=physicalLeaves(total)){
  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:true});
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
  renderer.outputColorSpace=T.SRGBColorSpace;
@@ -47,7 +48,7 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
    }`
  }));
  plate.position.z=-.42;plate.visible=false;plate.renderOrder=-2;scene.add(plate);
- const book=makeBook(model,innerWidth<700);
+ const book=makeBook(model,innerWidth<700,leaves);
  const block=new T.Group(),closed=new T.Group();
  block.scale.set(trim.x,trim.y,trim.x);closed.scale.copy(block.scale);
  block.add(book.group);scene.add(block,closed);
@@ -90,7 +91,7 @@ export function studio(el,model,invalidate=()=>{},trim={x:1,y:1},total=125,url,p
  floor.position.z=-.003;floor.receiveShadow=true;scene.add(floor);
  const room=stageUniforms(),set=scenography(scene,floor,trim,room,renderer);
  const background=new T.Color();
- const cut=makeBinding(model);
+ const cut=makeBinding(model,leaves);
  const corners=boardCorners(book.group,cut.group);
  const fuzz=cut.group.getObjectByName('Волокна нити');
  cut.group.visible=false;closed.add(cut.group);
@@ -339,7 +340,7 @@ if(foil.x>.5){
  for(const parent of [book.group,cut.group])parent.traverse(o=>{if(o.isMesh)patch(o)});
 
  const dress=bindery(book.group,cut.group,patch,trim);
- let exposed=true,design='open',profile=structure('open',total);
+ let exposed=true,design='open',profile=structure('open',total,leaves);
  let keep=null,current=null,placements=new Map();
  const extras=fittings3D(book.group,cut.group,()=>{
   field?.finish(current.design.build.corner,extras.file);
@@ -433,7 +434,7 @@ if(foil.x>.5){
     mat.metalness=k===3?.34:0
    }
    setLight();
-   profile=bookProfile(structure(design,total),d.weight,paper);profile.weight=d.weight;profile.corner=d.build.corner;corners(d.build);
+   profile=bookProfile(structure(design,total,leaves),d.weight,paper);profile.weight=d.weight;profile.corner=d.build.corner;corners(d.build);
    foil.value.set(['plain','gold','silver','copper','relief','stamp','varnish'].indexOf(d.finish),d.strength/100,d.wear/100,0);
    closed.scale.z=trim.x*profile.depth;
    closed.position.z=restZ=trim.x*(design==='wire'||design==='coil'?.046:design==='japanese'?.012:0);

@@ -1,3 +1,4 @@
+import {physicalLeaves} from '../lib/book-extent.mjs';
 import {playerOptions} from '../lib/embed.mjs';
 import {guides} from './guides.js';
 import {frost,impression} from './vellum.mjs';
@@ -1584,7 +1585,7 @@ async function engine(){
  if(space||unavailable)return;
  if(!enginePromise)enginePromise=(async()=>{
   try{
-   space=studio($('stage'),await geometry(),()=>{dirty=true},frameScale(pageRatio),total,edition.artwork,notify);
+   space=studio($('stage'),await geometry(),()=>{dirty=true},frameScale(pageRatio),total,edition.artwork,notify,physicalLeaves(total,split));
    space.finish(papers[edition.settings.paper],edition.settings);
    for(const [n,r] of store)if(r.image&&!r.map&&(!r.print||r.proofs))texture(r,n);
    $('stage').firstElementChild.addEventListener('webglcontextlost',e=>{e.preventDefault();unavailable=true;fallback()});

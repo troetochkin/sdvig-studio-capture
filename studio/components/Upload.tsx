@@ -80,7 +80,7 @@ export default function Upload({ files, interrupted, book, onDone, onClose, onQu
     void readQuota()
     return ()=>request.abort()
   },[source,error])
-  const [layout, setLayout] = useState<Layout>("auto")
+  const [layout, setLayout] = useState<Layout>("single")
   const [split, setSplit] = useState<boolean[]>([])
   const [index, setIndex] = useState(0)
 
@@ -144,8 +144,8 @@ export default function Upload({ files, interrupted, book, onDone, onClose, onQu
       active.current = next
       setSource(next)
       setTitle(book?.title ?? (file.name.replace(/\.pdf$/i, "").trim() || "Новая книга").slice(0, 120))
-      setLayout("auto")
-      setSplit(layoutFor(next.sheets, "auto"))
+      setLayout("single")
+      setSplit(layoutFor(next.sheets, "single"))
       setIndex(0)
     } catch (reason) {
       if (!controller.signal.aborted) setError(message(reason))
@@ -289,8 +289,8 @@ export default function Upload({ files, interrupted, book, onDone, onClose, onQu
           <label className={css.label}>Разметка PDF
             <span className={css.select}>
               <select value={layout} onChange={event => setMode(event.target.value as Layout)}>
-                <option value="auto">Автоматически</option>
-                <option value="single">По одной странице</option>
+                <option value="single">По одной странице (как в PDF)</option>
+                <option value="auto">Автоматические развороты</option>
                 <option value="spread">Все листы — развороты</option>
                 <option value="mixed" disabled={split.length < 2}>Обложка и развороты</option>
                 <option value="custom">Вручную по листам</option>
@@ -298,7 +298,7 @@ export default function Upload({ files, interrupted, book, onDone, onClose, onQu
               <ChevronDown size={18} />
             </span>
           </label>
-          <p className={css.hint}>{trim?.mixed?'В PDF разные размеры. Для книги выбран самый частый формат. Остальные листы впишутся без обрезки.':split[0]&&layout==='auto'?'Если это альбомные страницы, выбери «По одной странице».':'Проверь линию сгиба. Для узких разворотов выбери «Все листы — развороты».'}</p>
+          <p className={css.hint}>{trim?.mixed?'В PDF разные размеры. Для книги выбран самый частый формат. Остальные листы впишутся без обрезки.':layout==='single'?'Число страниц книги равно числу страниц PDF. Альбомные страницы остаются целыми.':'Развороты разделяются на две страницы. Для точного совпадения с PDF выбери «По одной странице».'}</p>
           <div className={css.summary} aria-live="polite"><span>{pages(total)}</span> <strong>{trimLabel(trim)}</strong></div>
         </div>
       </div>

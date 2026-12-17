@@ -93,7 +93,7 @@ export function design(d={},pages=600){
 export function bookProfile(standard,weight=140,paper=papers.silk){
  const stiffness=weight/140;
  const bulk=Math.max(.56,Math.min(1.75,stiffness**.72*paper.bulk));
- return {...standard,depth:standard.depth*bulk,pile:standard.pile*bulk,
+ return {...standard,depth:(standard.cover??0)+(standard.depth-(standard.cover??0))*bulk,pile:standard.pile*bulk,
   flexibility:standard.flexibility*Math.pow(stiffness,-.65),caliper:stiffness*paper.bulk}
 }
 export function usedMedia(d){return [...Object.values(d.media),...d.leaves.flatMap(s=>[s.art,s.stencil])].filter(Boolean)}

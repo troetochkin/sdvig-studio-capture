@@ -63,7 +63,10 @@ function ready(data){
 async function load(data){
  const found=await store(data.book.versionId).catch(()=>null);
  if(found?.settings){
-  found.settings.design=design(found.settings.design,found.pages);data.book=found;
+  // Geometry must come from the file just imported, never stale auto-split metadata.
+  const {pages,split,trim}=data.book;
+  const settings={...found.settings,start:Math.min(pages,Math.max(1,Number(found.settings.start)||1)),design:design(found.settings.design,pages)};
+  data.book={...found,pages,split,trim,settings};
  }
  // A recovery draft may reference media even before the first full save.
  const {book}=data,copies=await store('copies-'+book.versionId).catch(()=>[])||[];
@@ -76,7 +79,7 @@ async function importPDF(file,report){
  const signal=new AbortController().signal;
  const source=await inspect(file,signal,true);
  try{
-  const split=layoutFor(source.sheets,'auto'),trim=trimOf(source.sheets,split),images=[];
+  const split=layoutFor(source.sheets,'single'),trim=trimOf(source.sheets,split),images=[];
   const id='pdf-'+source.digest;
   // Reserve enough space for every page and the base64 data URL header.
   let remaining=210000000;
@@ -89,7 +92,7 @@ async function importPDF(file,report){
     images.push(url);remaining-=url.length;
    }finally{canvas.width=canvas.height=1}
   }
-  return load({book:{...base.book,versionId:id,author:'',split,trim,pages:split.length+split.filter(Boolean).length,title:file.name.slice(0,-4),settings:{...initialSettings,view:'studio',start:split.length>1?2:1}},media:{},images,geometry:base.geometry})
+  return load({book:{...base.book,versionId:id,author:'',split,trim,pages:source.pdf.count,title:file.name.slice(0,-4),settings:{...initialSettings,view:'studio',start:split.length>1?2:1}},media:{},images,geometry:base.geometry})
  }finally{await source.pdf.close()}
 }
 function Root({initial}){

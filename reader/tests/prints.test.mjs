@@ -38,7 +38,7 @@ test('seven studio renders, their previews, sharing image and movie reference on
   assert.equal(read(photo).readUInt16BE(0),0xffd8);
   assert.equal(read('art/mini-'+i+'.webp').toString('ascii',8,12),'WEBP');
  }
- assert.ok(html.includes('sdvig-book-3d/'+photos[0]+'"'));
+ assert.ok(html.includes('sdvig-studio-capture/reader/'+photos[0]+'"'));
  assert.ok(html.includes('poster="art/opening.webp'+query+'"'));
  assert.ok(html.includes('src="art/sdvig.mp4'+query+'"'));
  assert.equal(read('art/opening.webp').toString('ascii',8,12),'WEBP');
