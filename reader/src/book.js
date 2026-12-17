@@ -500,7 +500,9 @@ export function makeBook(model,compact=false,leaves=referenceLeaves) {
     ]) {
       ink(page,face,back);
       if(rebuild||last!==suction||fold!==was||upper!==wasUpper) shape(page,t,fold,upper,false,0);
-      const showUnder=fold>0||!!(suction&&page.s===(backwards?-1:1));
+      const exposed=page===left&&o.frontCover;
+      page.face.visible=page.verso.visible=page.rim.visible=!exposed;
+      const showUnder=!exposed&&(fold>0||!!(suction&&page.s===(backwards?-1:1)));
       under.source=below;
       under.face.visible=showUnder;
       if(showUnder) {
@@ -517,7 +519,7 @@ export function makeBook(model,compact=false,leaves=referenceLeaves) {
   }
   function hit(raycaster) {
     group.updateWorldMatrix(true,true);
-    const h=raycaster.intersectObjects(pageTargets,false)[0];
+    const h=raycaster.intersectObjects(pageTargets.filter(o=>o.visible),false)[0];
     if(!h)return null;
     if(raycaster.ray.direction.z>0){
       const obstruction=raycaster.intersectObjects(boards.map(b=>b.obj),false)[0];

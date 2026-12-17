@@ -66,7 +66,7 @@ export default function Editor({book,onHome,onPanel,onChange,importer}:Props){
   const storageKey='sdvig:recovery:'+book.id+':'+book.versionId;
   const [draft,setDraft]=useState<Draft>(()=>current(book));
   const [format,setFormat]=useState(book.trim);
-  const [visible,showPages]=useState<number[]>([book.settings.start]);
+  const [visible,showPages]=useState<number[]>([Math.max(1,book.settings.start)]);
   // The current preview can differ from the saved launch view. Keep it
   // across inspector tabs, including selections inside the player.
   const [previewView,setPreviewView]=useState<string>(Object.hasOwn(flights,book.settings.view)?book.settings.view:'book');
@@ -476,9 +476,9 @@ export default function Editor({book,onHome,onPanel,onChange,importer}:Props){
           </select><ChevronDown size={16}/></span>
         </label>
         <label className={css.field}>Страница
-          <input key={book.versionId+settings.start} type="number" min="1" max={book.pages} defaultValue={settings.start}
+          <input key={book.versionId+settings.start} type="number" min="0" max={book.pages} defaultValue={settings.start}
             onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
-            onBlur={e=>{const start=Math.min(book.pages,Math.max(1,Math.round(Number(e.target.value)||1)));e.target.value=String(start);apply({start})}}/>
+            onBlur={e=>{const start=Math.min(book.pages,Math.max(0,e.target.value===''?1:Math.round(Number(e.target.value)||0)));e.target.value=String(start);apply({start})}}/>
         </label>
       </div>
       <div className={css.rowInfo}><span>{book.pages} стр.</span><span>{trimLabel(format)}</span></div>

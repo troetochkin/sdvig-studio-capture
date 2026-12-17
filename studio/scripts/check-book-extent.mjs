@@ -31,7 +31,19 @@ for(const pages of [1,4,40,127,300]){
   book.sampleBlock(pile);
   assert.ok(Number.isFinite(pile.x+pile.y));
  }
- book.update({fraction:.5,open:0,curve:0,turn:null});book.sampleBlock(pile);
+ book.update({fraction:0,open:0,curve:0,turn:null,frontCover:true});
+ const left=book.group.getObjectByName('Левая страница');
+ const leftBack=book.group.getObjectByName('Левая страница · оборот');
+ const right=book.group.getObjectByName('Правая страница');
+ assert.equal(left.visible,false);
+ assert.equal(leftBack.visible,false);
+ assert.equal(right.visible,true);
+ assert.equal(edges[0].geometry.drawRange.count,0);
+ assert.ok(book.group.children.some(o=>o.name==='Форзац'&&o.userData.board<0&&o.visible));
+ book.update({fraction:.5,open:0,curve:0,turn:null});
+ assert.equal(left.visible,true);
+ assert.equal(leftBack.visible,true);
+ book.sampleBlock(pile);
  const height=pile.x+pile.y;
  assert.ok(height>previous, pages+' pages did not increase open geometry');
  previous=height;

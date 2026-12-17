@@ -19,7 +19,7 @@ export function preferences(settings={},total=1){
   paper:typeof paper==='string'&&Object.hasOwn(papers,paper)?paper:'silk',
   light:Object.hasOwn(lights,light)?light:'studio',
   binding:typeof binding==='string'&&/^#[a-f0-9]{6}$/i.test(binding)?binding:'#142544',
-  start:Math.min(total,Math.max(1,Math.round(Number(start))||1)),
+  start:Math.min(total,Math.max(0,Number.isFinite(Number(start))&&start!=null&&start!==''?Math.round(Number(start)):1)),
   view:views.includes(view)?view:'case',...materials(settings,total)
  }
 }

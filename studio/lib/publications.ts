@@ -34,7 +34,7 @@ export function config(value:unknown,pages:number):Settings {
     (s.vellum===undefined||Array.isArray(s.vellum)&&s.vellum.length<=600&&s.vellum.every(Number.isInteger))&&
     (s.vellumInk===undefined||typeof s.vellumInk==='string'&&Object.hasOwn(inkStyles,s.vellumInk))&&
     (s.translucency===undefined||Number.isFinite(s.translucency)),'Проверь параметры материалов.');
-  return {paper:s.paper,design:design(s.design,pages),light:s.light,binding:s.binding,start:Math.min(Math.max(1,s.start),pages),view:s.view,
+  return {paper:s.paper,design:design(s.design,pages),light:s.light,binding:s.binding,start:Math.min(Math.max(0,s.start),pages),view:s.view,
     ...materials(s,pages) as Pick<Settings,'bindingType'|'thread'|'vellum'|'translucency'|'vellumInk'>};
 }
 export type Row = {

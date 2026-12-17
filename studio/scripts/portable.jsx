@@ -65,7 +65,7 @@ async function load(data){
  if(found?.settings){
   // Geometry must come from the file just imported, never stale auto-split metadata.
   const {pages,split,trim}=data.book;
-  const settings={...found.settings,start:Math.min(pages,Math.max(1,Number(found.settings.start)||1)),design:design(found.settings.design,pages)};
+  const settings={...found.settings,start:Math.min(pages,Math.max(0,Number(found.settings.start??1)||0)),design:design(found.settings.design,pages)};
   data.book={...found,pages,split,trim,settings};
  }
  // A recovery draft may reference media even before the first full save.

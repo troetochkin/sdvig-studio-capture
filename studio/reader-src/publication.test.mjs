@@ -106,3 +106,23 @@ test('only visible public reading counts, one open, no duplicate visits, no time
  ]);
  assert(events.every(x=>x.versionId==='v2'&&x.id==='token'))
 })
+
+test('front pastedown is a zero viewing position, never another printed page',()=>{
+ for(const layout of [
+  {count:5,split:[false,false,false,false,false]},
+  {count:3,split:[true,true,true]},
+  {count:4,split:[false,true,false,true]}
+ ]){
+  const {split,total}=parseLayout(layout);
+  assert.deepEqual(spreadAt(0,total,split),[1]);
+  assert.deepEqual(planRows(total,false,split).flat(),Array.from({length:total},(_,i)=>i+1));
+  for(const mode of ['studio','read','orbit']){
+   const state={mode,page:0,look:1,one:false};
+   const restored=parseHash(hashFor(state,total,split),total,true);
+   assert.equal(restored.page,0);
+   assert.equal(restored.one,false);
+  }
+  assert.equal(preferences({start:0},total).start,0);
+  assert.equal(opening(preferences({start:0,view:'studio'},total)).page,0);
+ }
+});

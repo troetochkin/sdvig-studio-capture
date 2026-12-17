@@ -88,6 +88,14 @@ const dogears=new Map(),store=new Map(),foldOf=p=>dogears.get(p)||{amount:0,uppe
 const physical=()=>mode==='studio'||mode==='orbit'||mode==='spine',single=()=>mode==='read'&&one;
 const first=p=>leftSlot(split,p),folio=slot=>folioAt(split,slot),valid=p=>p>=1&&p<=total;
 const ids=p=>!valid(p)?[]:single()?[p]:[folio(first(p)),folio(first(p)+1)];
+// Keep the cover out of the PDF folio count. For explicitly imported
+// spreads, the optional opening previews page 1 without shifting their pairs.
+let coverPreview=false;
+const nativeOpening=()=>firstPage===1&&folio(first(1))===0;
+const frontOpening=()=>firstPage===1&&!single()&&mode!=='spine'&&!caseInAir()&&
+ (coverPreview&&page===1||nativeOpening()&&first(page)===first(1));
+const beforeOpening=()=>firstPage===1&&!frontOpening()&&first(page)===first(1);
+const shownIds=()=>frontOpening()?[1]:ids(page).filter(valid);
 const views={back:{yaw:Math.PI,tilt:Math.PI-.21,seam:0,top:1,zoom:.96},head:{head:1,yaw:-2.68,tilt:1.13,seam:1,top:0,zoom:1.55},case:{yaw:-1.115,tilt:1.022,seam:0,top:0},seam:{yaw:-1.016,tilt:1.286,seam:1,top:0},macro:{yaw:-1.09,tilt:1.27,seam:1,top:0,zoom:3.72},top:{yaw:-.016,tilt:.018,seam:0,top:1}};
 let topDown=false,rotateMode=false;
 let angleKey='spread',spinStart=null;
@@ -933,7 +941,7 @@ function closeup(name,animate=true){
  dirty=true
 }
 const next=dir=>{
- const p=single()?page+dir:adjacent(split,page,dir);
+ const p=coverPreview&&page===1&&!single()&&firstPage===1&&dir>0?1:single()?page+dir:adjacent(split,page,dir);
  return p>=firstPage?p:0
 };
 const val=id=>Number($(id).value),amount=id=>val(id)/100;
@@ -1061,40 +1069,50 @@ function sync(t=playing){
  if(t?.held&&t.progress===0)t=null;
  if(t||film||endpaper&&first(page)!==first(endpaper))endpaper=0;
  const a=first(page);
+ const virtual=!t&&coverPreview&&page===1&&!film;
  const l=t?t.left:a,r=t?t.right:a+1;
+ const frontCover=firstPage===1&&(virtual||nativeOpening()&&l===first(1));
  const ink=slot=>map(folio(slot));
- const fl=foldOf(folio(l)),fr=foldOf(folio(r));
+ const fl=foldOf(virtual?0:folio(l)),fr=foldOf(virtual?1:folio(r));
  // At the binding the turning corner has straightened. The new face
  // should recover its own crease, never the previous side's dog-ear.
  const ft=foldOf(folio(t&&(t.pos<.5?t.front:t.back)));
  const leftFree=t?ease((1-t.pos)/.28):1,rightFree=t?ease(t.pos/.28):1;
  const fraction=p=>clamp((first(p)-(split===true?1:0))/(split?.slots?.length||2*Math.ceil(total/2)),0,1);
  const d=edition.settings.design;
- const leftLeaf=leafMap.get(folio(l)),rightLeaf=leafMap.get(folio(r));
+ const leftLeaf=virtual?null:leafMap.get(folio(l)),rightLeaf=leafMap.get(virtual?1:folio(r));
  const turnLeaf=t&&(leafMap.get(folio(t.front))||leafMap.get(folio(t.back)));
  const mark=d.ribbon?first(d.ribbon):-10,ribbonHere=mark===a,arrives=t&&mark===first(t.target);
  const reveal=t?(ribbonHere?1-ease(t.progress/.5):arrives?ease((t.progress-.5)/.5):0):+ribbonHere;
  const batch=[];
  if(t&&t.back-t.front>1)for(let k=t.front+2;k<t.back&&batch.length<3;k+=2)batch.push({front:ink(k),back:ink(k+1),spec:leafMap.get(folio(k))||leafMap.get(folio(k+1))});
  space.update({batch,leftLeaf,rightLeaf,turnLeaf,turning:!!t,page,
-  firstSpread:!t&&first(page)===first(1)&&(!folio(l)||endpaper===1),
-  lastSpread:!t&&first(page)===first(total)&&(!folio(r)||endpaper===total),ribbonHere,ribbonExposure:reveal,
+  frontCover,firstSpread:frontCover||!t&&first(page)===first(1)&&(!folio(l)||endpaper===1),
+  lastSpread:!virtual&&!t&&first(page)===first(total)&&(!folio(r)||endpaper===total),ribbonHere,ribbonExposure:reveal,
   ribbonSide:(ribbonHere||arrives)?(folio(mark)===d.ribbon?-1:1):mark<a?-1:1,
   cover:map(1)?.userData.cover||map(1),binding:mode==='spine'||caseInAir(),
-  left:ink(l),right:ink(r),front:ink(t?.front),back:ink(batch.length?t.front+1:t?.back),leftUnder:ink(l-2),rightUnder:ink(r+2),leftBack:ink(l-1),rightBack:ink(r+1),
+  left:virtual?null:ink(l),right:virtual?map(1):ink(r),front:ink(t?.front),back:ink(batch.length?t.front+1:t?.back),leftUnder:ink(l-2),rightUnder:ink(r+2),leftBack:ink(l-1),rightBack:ink(r+1),
   direction:t?.dir,turn:t?t.pos:null,turnFold:ft.amount,turnUpper:ft.upper,
   foldL:fl.amount*leftFree,foldR:fr.amount*rightFree,upperL:fl.upper,upperR:fr.upper,
   grip:t?.grip,translucency:amount('translucency'),open:amount('open'),curve:amount('curve'),flexLeaf:amount('flexLeaf'),
   // With an open spine the print plane never moves. Transfer a single
   // sheet to the other stack at the hinge, avoiding a full rebuild per pixel.
-  fraction:t?lerp(fraction(page),fraction(t.target),edition.demo&&t.back-t.front===1?Math.round(t.progress):t.progress):fraction(page)
+  fraction:virtual?0:t?lerp(fraction(page),fraction(t.target),edition.demo&&t.back-t.front===1?Math.round(t.progress):t.progress):fraction(page)
  });
  dirty=true
 }
 function renderFlat(){
  const wrap=$('flat').firstElementChild;wrap.replaceChildren();
- const visible=ids(page).filter(valid),solo=visible.length===1;
+ const opening=frontOpening(),visible=shownIds(),solo=!opening&&visible.length===1;
  $('flat').classList.toggle('one',solo);
+ if(opening){
+  const inner=document.createElement('span');
+  inner.setAttribute('role','img');inner.setAttribute('aria-label','Внутренняя сторона обложки, страница 0');
+  inner.style.background='#e9e3d0';
+  const art=edition.settings.design.media.frontEnd,src=art&&edition.artwork?.(art);
+  if(src){inner.style.backgroundImage='url('+JSON.stringify(src)+')';inner.style.backgroundSize='100% 100%'}
+  wrap.appendChild(inner)
+ }
  for(const p of visible){
   const img=store.get(p)?.image;
   if(!img){wrap.appendChild(document.createElement('span'));continue}
@@ -1114,14 +1132,14 @@ function transform(){
    bindingTravel:mode==='orbit'&&!film?dolly?.binding:null,view,show:performanceFrame});authorGuides?.update();return
  }
  if(mode==='read'){
-  const w=$('flat').firstElementChild,ratio=pageRatio*(ids(page).filter(valid).length===1?1:2);
+  const w=$('flat').firstElementChild,ratio=pageRatio*(!frontOpening()&&ids(page).filter(valid).length===1?1:2);
   const clean=document.body.classList.contains('clean');
   const h=Math.max(120,Math.min(innerHeight-(clean?18:innerWidth<=860&&innerHeight>590?253:innerHeight<590?132:177),(innerWidth-22)/ratio));
   w.style.width=h*ratio+'px';w.style.height=h+'px';
   w.style.transform='translate('+panX+'px,'+panY+'px) scale('+zoom+')';
  }
 }
-function cornerPage(){return folio(first(page)+(activeCorner[0]==='R'?1:0))}
+function cornerPage(){return frontOpening()?(activeCorner[0]==='R'?1:0):folio(first(page)+(activeCorner[0]==='R'?1:0))}
 function reflectCorner(){
  const p=cornerPage(),f=foldOf(p);range('fold',f.upper===(activeCorner[1]==='T')?Math.round(f.amount*100):0);
  $('fold').disabled=!valid(p);select('[data-corner]','corner',activeCorner)
@@ -1158,11 +1176,11 @@ on('bookmark',()=>navigate({mode:'studio',page:edition.settings.design.ribbon,on
 for(const id of ['panelLeft','panelRight'])on(id,()=>space.extras.wing(leafMap.get(+$(id).dataset.page)?.page));
 function controls(){
  detailButtons();
- const ns=ids(page).filter(valid);
+ const ns=frontOpening()?[0,1]:ids(page).filter(valid);
  $('number').innerHTML=ns.join(' – ')+'<small>/ '+total+'</small>';
- $('prev').disabled=!valid(next(-1));$('next').disabled=!valid(next(1));
+ $('prev').disabled=frontOpening()||!beforeOpening()&&!valid(next(-1));$('next').disabled=!valid(next(1));
  $('play').disabled=$('prev').disabled&&$('next').disabled;
- $('scrub').min=$('goto').min=firstPage;$('scrub').max=$('goto').max=total;range('scrub',page);
+ $('scrub').min=firstPage===1?0:firstPage;$('goto').min=firstPage;$('scrub').max=$('goto').max=total;range('scrub',frontOpening()?0:page);
  $('layout').hidden=mode!=='read';$('physical').hidden=!physical();
  $('zoom').textContent=Math.round(100*zoom)+'%';
  select('[data-view]','view',one?'one':'pair');
@@ -1202,7 +1220,7 @@ function overhead(){
  }
  recordRoute()
 }
-function openFromCover(){setMode('studio',false,focusKey==='top')}
+function openFromCover(){setMode('studio',false,focusKey==='top');if(edition.settings.start===0&&firstPage===1)go(0,false)}
 // A quick swipe while the overhead button is animating must use the
 // selected camera for both picking and rendering, never an in-between pose.
 function settleCamera(){
@@ -1250,14 +1268,20 @@ function positionTurn(a,progress){
 const turnReady=p=>ids(p).every(n=>!valid(n)||!!store.get(n)?.map);
 function pullSheet(d){
  d.pending=false;
- if(busy||!valid(d.target)||!turnReady(d.target)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(coverPreview||busy||!valid(d.target)||!turnReady(d.target)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  if(!playing){
   playing=makeTurn(d.target,true);playing.grip=d.hit.v
  }
  if(playing.held)positionTurn(playing,pullProgress(d.distance,d.span))
 }
 async function go(p,animate=true,fast=false){
- if(!valid(p)||playing||busy||inShow())return;
+ const opening=p===0&&firstPage===1;
+ if((!opening&&!valid(p))||playing||busy||inShow())return;
+ if(opening&&mode==='spine')return navigate({mode:'studio',page:0,one:false,look});
+ if(opening){p=1;one=false}
+ const virtual=opening&&!nativeOpening();
+ if(virtual||coverPreview)animate=false;
+ coverPreview=virtual;
  p=Math.max(firstPage,p);
  if(caseInAir())flightPose('spread');
  const old=first(page),to=first(p),token=++request;
@@ -1286,6 +1310,9 @@ function turn(d,manual=true){
  if(mode==='spine'){openFromCover();return}
  if(caseInAir()){flightPose('spread',true);recordRoute();return}
  if(manual)auto(false);
+ if(d<0&&beforeOpening()){go(0,false);return}
+ if(d<0&&frontOpening())return;
+ if(coverPreview&&page===1&&d>0){go(1,false);return}
  if(valid(next(d))){
    let dest=next(d);
    if(physical())for(let i=1;i<edition.settings.design.fanCount;i++){
@@ -1490,7 +1517,7 @@ all('#modes a').forEach(a=>a.onclick=e=>{
 });
 all('[data-light]').forEach(b=>b.onclick=()=>{lightMenu(false);shade(+b.dataset.light,mode!=='spine'&&mode!=='orbit');recordRoute()});
 all('[data-corner]').forEach(b=>{b.title=({LT:'Слева сверху',LB:'Слева снизу',RT:'Справа сверху',RB:'Справа снизу'})[b.dataset.corner];b.onclick=()=>{activeCorner=b.dataset.corner;reflectCorner()}});
-all('[data-view]').forEach(b=>b.onclick=()=>{one=b.dataset.view==='one';resetCamera();present()});
+all('[data-view]').forEach(b=>b.onclick=()=>{one=b.dataset.view==='one';if(one)coverPreview=false;resetCamera();present()});
 for(const id of ['open','curve','flexLeaf','translucency','exposure','fold','interval']){
  range(id);$(id).oninput=()=>{
   range(id);
@@ -1514,11 +1541,11 @@ $('scrub').onchange=()=>{auto(false);if(playing||busy){controls();return}go(val(
 let routing=false,routeRun=0,initialised=false,prePlan=null,planOwnsEntry=false;
 function state(){
  if(plan.active())return {mode:'plan',page:plan.page,individual:plan.individual};
- return {mode,page:currentPage(),look,one,angle:film?'show':requestedForm||(desk.active?desk.lit?'glass':desk.layout:show.goal==='out'?show.target:angleKey),focus:focusKey,top:topDown};
+ return {mode,page:frontOpening()&&currentPage()===page?0:currentPage(),look,one,angle:film?'show':requestedForm||(desk.active?desk.lit?'glass':desk.layout:show.goal==='out'?show.target:angleKey),focus:focusKey,top:topDown};
 }
 function urlFor(s){return hashFor(s,total,split,initialView(edition.settings).look)}
 function navLinks(){
- const page=currentPage();
+ const page=frontOpening()?0:currentPage();
  for(const a of all('#modes a')){
   const k=a.dataset.mode;
   const nextState=k==='plan'?{mode:k,page}:{mode:k,page,top:topDown||mode==='spine'&&focusKey==='top',look,one,focus:focusKey};
@@ -1529,7 +1556,7 @@ function navLinks(){
 }
 function reflectLocation(){
  const s=state(),spread=spreadAt(s.page,total,split);
- const number=['plan','spine'].includes(s.mode)?'':' · '+(single()?s.page:spread.join('–'));
+ const number=['plan','spine'].includes(s.mode)?'':' · '+(s.page===0?'0–1':single()?s.page:spread.join('–'));
  document.title=edition.title+' · '+names[s.mode]+number;
  if(edition.preview&&window.parent!==window){
   const pages=s.mode==='spine'||caseInAir()?[1]:single()?[s.page]:spread;
@@ -1594,10 +1621,11 @@ async function engine(){
  await enginePromise;
 }
 async function navigate(s,replace=false,fromURL=false){
- const skippedCover=firstPage>1&&(s.page||1)<firstPage;
+ const skippedCover=firstPage>1&&(s.page??1)<firstPage;
  if(skippedCover)s={...s,page:firstPage};
  resetShow();
  const task=++routeRun;
+ const opening=s.page===0&&firstPage===1&&['read','studio','orbit','spine'].includes(s.mode);
  const needed=s.mode==='plan'?0:(s.page||1);
  routing=true;auto(false);request++;cacheTask++;busy=false;
  playing=null;dolly=null;drag=null;pointers.clear();pinch=null;
@@ -1625,7 +1653,7 @@ async function navigate(s,replace=false,fromURL=false){
   // Keep the selected thumbnails visible until the new print, binding
   // and light are ready. Never flash the previous spread on slow links.
   hidePlan();prePlan=null;
-  page=needed;if(s.one!==undefined)one=s.one;
+  page=needed;coverPreview=opening&&!nativeOpening();if(opening)one=false;else if(s.one!==undefined)one=s.one;
   if(s.focus)focusKey=s.focus;
   if(s.mode==='orbit')angleKey=formations.includes(s.angle)||specialView(s.angle)?'spread':s.angle||'spread';
   look=s.look??look;
@@ -1919,7 +1947,7 @@ function endDrag(e,abort=false){
  const swipe=Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.3;
  if(d.type==='flip'){
   const speed=performance.now()-d.sample<100?d.speed:0;
-  const finish=!abort&&!paused&&valid(d.target)&&commitPull(d.distance,d.span,speed);
+  const finish=!abort&&!paused&&(valid(d.target)||d.dir<0&&beforeOpening())&&commitPull(d.distance,d.span,speed);
   if(!abort&&d.pending&&!paused)pullSheet(d);
   if(playing?.held){
    const a=playing;
@@ -2024,7 +2052,7 @@ window.addEventListener('keydown',e=>{if($('linkSheet').open||routing||!initiali
  if(mode==='spine'&&(k===' '||k==='enter')){openFromCover();return}
  if(k==='arrowright'||k==='pagedown')turn(1);
  else if(k==='arrowleft'||k==='pageup')turn(-1);
- else if(k==='home'){if(desk.active)browseTo(1);else go(1,false)}
+ else if(k==='home'){if(desk.active)browseTo(1);else go(firstPage===1?0:firstPage,false)}
  else if(k==='end'){if(desk.active)browseTo(desk.count);else go(total,false)}
  else if(k===' ')$(inField()?'motion':'play').click();
  else if(k==='0'){topDown=false;resetCamera();if(mode==='studio')recordRoute(true)}

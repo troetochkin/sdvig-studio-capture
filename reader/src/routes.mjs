@@ -14,6 +14,7 @@ export const chapters = [
  [117,'Текстовые источники'],[121,'Источники изображений']
 ];
 export function spreadAt(p,count,split=false){
+ if(p===0)return count?[1]:[];
  if(split?.rows)return split.rows[split.layers[p]?.slot/2]||[];
  const start=split===true?p-((p-1)%2):p-p%2;
  return [start,start+1].filter(n=>n>=1&&n<=count);
@@ -34,6 +35,7 @@ export function hashFor({mode,page=1,one=false,look=1,focus='case',individual=fa
  if(mode==='spine')return root+'/'+focus+light+(page===114?'':(light?'&':'?')+'page='+page);
  if(mode==='orbit'&&flightViews.includes(angle))return root+'/'+page+light+(light?'&':'?')+'view='+angle;
  if(mode==='read'){
+  if(page===0)return root+'/0';
   if(one)return root+'/'+page;
   const pair=spreadAt(page,count,split);
   if(pair.length===1)return page===1?root:root+'/spread/'+page;
@@ -48,9 +50,9 @@ export function parseHash(hash,count=125,narrow=false){
  const mode=Object.hasOwn(aliases,name)?aliases[name]:'studio';
  const opts=new URLSearchParams(query), value=tail||segment||opts.get('page')||'';
  const bounded=(v,max,defaultValue)=>/^\d+$/.test(v)?Math.min(max,Math.max(1,Number(v))):Math.min(defaultValue,max);
- const page=name==='contents'||name==='toc'?Math.min(count,2):bounded(value.split(/[-–]/)[0],count,['plan','read'].includes(mode)?1:114);
+ const page=['read','studio','orbit'].includes(mode)&&/^0(?:[-–]1)?$/.test(value)?0:name==='contents'||name==='toc'?Math.min(count,2):bounded(value.split(/[-–]/)[0],count,['plan','read'].includes(mode)?1:114);
  const pair=name==='spread'||segment==='spread'||/^[0-9]+[-–][0-9]+$/.test(value)||opts.get('view')==='spread';
- const one=mode==='read'?!pair&&(!!value||name==='page'||name==='toc'||name==='contents'||narrow):narrow;
+ const one=page===0?false:mode==='read'?!pair&&(!!value||name==='page'||name==='toc'||name==='contents'||narrow):narrow;
  const look=mode==='shot'?bounded(segment,7,2)-1:bounded(opts.get('light'),8,2)-1;
  const focus=['case','seam','macro','top'].includes(segment)?segment:'case';
  const angle=mode==='orbit'&&flightViews.includes(opts.get('view'))?opts.get('view'):'spread';

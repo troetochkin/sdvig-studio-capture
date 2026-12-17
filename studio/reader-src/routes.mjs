@@ -7,7 +7,9 @@ export const slug = {read:'reading',studio:'studio',spine:'binding',orbit:'fligh
 export const names = {read:'Чтение',studio:'Студия',spine:'Переплёт',orbit:'Полёт',plan:'Флэтплан'};
 const aliases = {read:'read',page:'read',spread:'read',spine:'spine',orbit:'orbit',gallery:'plan',plan:'plan',
  ...Object.fromEntries(Object.entries(slug).map(([k,v])=>[v,k]))};
+// Zero is a viewing position, not a printed folio.
 export function spreadAt(p,count,split=false){
+ if(p===0)return count?[1]:[];
  if(split?.rows)return split.rows[split.layers[p]?.slot/2]||[];
  const start=split===true?p-((p-1)%2):p-p%2;
  return [start,start+1].filter(n=>n>=1&&n<=count);
@@ -28,6 +30,7 @@ export function hashFor({mode,page=1,one=false,look=1,focus='case',individual=fa
  if(mode==='spine')return root+'/'+focus+light+(light?'&':'?')+'page='+page;
  if(mode==='orbit'&&flightViews.includes(angle))return root+'/'+page+light+(light?'&':'?')+'view='+angle;
  if(mode==='read'){
+  if(page===0)return root+'/0';
   if(one)return root+'/'+page;
   const pair=spreadAt(page,count,split);
   if(pair.length===1)return page===1?root:root+'/spread/'+page;
@@ -50,11 +53,11 @@ export function parseHash(hash,count=600,narrow=false,defaultLook=1){
   return {mode:index<4?'studio':index===6?'orbit':'spine',angle:index===6?'reverse':'spread',
    top:false,page:1,one:false,look:index,focus,individual:false}
  }
- const page=bounded(value.split(/[-–]/)[0],count,1);
+ const page=['read','studio','orbit'].includes(mode)&&/^0(?:[-–]1)?$/.test(value)?0:bounded(value.split(/[-–]/)[0],count,1);
  const pair=name==='spread'||segment==='spread'||/^[0-9]+[-–][0-9]+$/.test(value)||opts.get('view')==='spread';
- const one=mode==='read'?!pair&&(!!value||name==='page'||narrow):narrow;
+ const one=page===0?false:mode==='read'?!pair&&(!!value||name==='page'||narrow):narrow;
  const look=bounded(opts.get('light'),8,defaultLook+1)-1;
  const focus=['case','seam','macro','top','head','back'].includes(segment)?segment:'case';
  const angle=mode==='orbit'&&flightViews.includes(opts.get('view'))?opts.get('view'):'spread';
- return {mode,angle,top:mode==='studio'&&opts.get('view')==='top',page:mode==='spine'?bounded(opts.get('page')||'',count,1):page,one,look,focus,individual:opts.get('view')==='pages'};
+ return {mode,angle,top:mode==='studio'&&opts.get('view')==='top',page:mode==='spine'?opts.get('page')==='0'?0:bounded(opts.get('page')||'',count,1):page,one,look,focus,individual:opts.get('view')==='pages'};
 }

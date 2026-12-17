@@ -624,7 +624,9 @@ export function makeBook(model,compact=false,leaves=referenceLeaves) {
       const wasLift=page.s===lastSide?last:0;
       if(rebuild||lift!==wasLift||lift&&grip!==lastGrip||fold!==was||upper!==wasUpper) shape(page,t,fold,upper,false,0);
       const spec=page.geo.userData.leaf;
-      const showUnder=!!(spec&&(spec.shape!=='none'||spec.width<100||spec.height<100))||fold>0||!!lift;
+      const exposed=page===left&&o.frontCover&&!o.left;
+      page.face.visible=page.verso.visible=page.rim.visible=!exposed;
+      const showUnder=!exposed&&(!!(spec&&(spec.shape!=='none'||spec.width<100||spec.height<100))||fold>0||!!lift);
       under.source=below;
       const underVisible=under.face.visible;
       under.face.visible=showUnder;
@@ -657,7 +659,7 @@ export function makeBook(model,compact=false,leaves=referenceLeaves) {
   }
   function hit(raycaster) {
     group.updateWorldMatrix(true,true);
-    const h=raycaster.intersectObjects(pageTargets,false)[0];
+    const h=raycaster.intersectObjects(pageTargets.filter(o=>o.visible),false)[0];
     if(!h)return null;
     if(raycaster.ray.direction.z>0){
       const obstruction=raycaster.intersectObjects(boards.map(b=>b.obj),false)[0];

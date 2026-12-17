@@ -26,7 +26,8 @@ test('hash aliases, limits, camera and lighting',()=>{
  for(const h of ['#reading/115','#page/115','#reading/page/115','#reading?page=115'])assert.equal(parseHash(h).page,115);
  assert.equal(parseHash('#reading').page,1);
  assert.equal(parseHash('#reading/114-115').one,false);
- assert.equal(parseHash('#reading/0').page,1);
+ assert.equal(parseHash('#reading/0').page,0);
+ assert.equal(parseHash('#reading/0').one,false);
  assert.equal(parseHash('#reading/126').page,125);
  assert.equal(parseHash('#bad').mode,'studio');
  assert.equal(parseHash('#flatplan').mode,'plan');
@@ -45,4 +46,16 @@ test('contents navigation matches the printed book',()=>{
  assert.deepEqual(chapters.slice(2).map(([p])=>p),[3,5,7,9,11,13,21,30,41,49,59,60,61,67,77,89,99,110,111,114,117,121]);
  assert.equal(parseHash('#contents').page,2);
  assert.equal(parseHash('#contents').one,true);
+});
+
+test('the opening position is distinct from printed folios',()=>{
+ for(const layout of [false,true,'mixed']){
+  assert.deepEqual(spreadAt(0,125,layout),[1]);
+  assert.equal(planRows(125,false,layout).flat().length,125);
+  for(const mode of ['studio','read','orbit']){
+   const state=parseHash(hashFor({mode,page:0},125,layout),125,true);
+   assert.equal(state.page,0);
+   assert.equal(state.one,false)
+  }
+ }
 });
